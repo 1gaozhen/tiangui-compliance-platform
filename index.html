@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天轨 · 低空规则检测平台</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
+<style>
+  :root{
+    --bg:#050B18; --bg2:#08122A; --panel:#0C1730; --panel2:#101D3A;
+    --line:rgba(120,170,255,.16); --line2:rgba(120,170,255,.30);
+    --cyan:#35D0FF; --blue:#4A8BE0; --ok:#2ECC8F; --warn:#F0A93B; --bad:#E2564A;
+    --text:#DEE7F6; --muted:#8395B3; --dim:#5C6D8A;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:
+      radial-gradient(1100px 620px at 78% -12%, rgba(53,208,255,.13), transparent 60%),
+      radial-gradient(900px 520px at 6% 4%, rgba(74,139,224,.15), transparent 62%),
+      var(--bg);
+    color:var(--text);
+    font-family:"Noto Sans SC","Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;
+    font-size:14px; -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:"Cascadia Mono","SFMono-Regular",Consolas,"Courier New",monospace;}
+  .app{display:flex; min-height:100vh;}
+
+  /* ---------- 侧栏 ---------- */
+  .side{
+    width:236px; flex:0 0 236px; padding:26px 18px 18px;
+    border-right:1px solid var(--line);
+    background:linear-gradient(180deg, rgba(12,23,48,.9), rgba(5,11,24,.6));
+    display:flex; flex-direction:column; gap:26px; position:sticky; top:0; height:100vh;
+  }
+  .brand{display:flex; align-items:center; gap:11px;}
+  .logo{
+    width:38px; height:38px; border-radius:11px; display:grid; place-items:center;
+    background:linear-gradient(140deg,#1E4E8F,#0B2A55); border:1px solid rgba(53,208,255,.45);
+    box-shadow:0 0 20px rgba(53,208,255,.22) inset;
+  }
+  .logo svg{width:22px; height:22px;}
+  .brand h1{font-size:17px; font-weight:700; letter-spacing:.5px;}
+  .brand p{font-size:11px; color:var(--dim); margin-top:2px; letter-spacing:.6px;}
+  .nav{display:flex; flex-direction:column; gap:6px;}
+  .nav button{
+    all:unset; cursor:pointer; display:flex; align-items:center; gap:10px;
+    padding:10px 12px; border-radius:9px; color:var(--muted); font-size:13.5px;
+    border:1px solid transparent; transition:.18s;
+  }
+  .nav button:hover{background:rgba(74,139,224,.10); color:var(--text);}
+  .nav button.on{
+    background:linear-gradient(90deg, rgba(53,208,255,.16), rgba(53,208,255,.02));
+    border-color:rgba(53,208,255,.32); color:#fff; font-weight:500;
+  }
+  .nav i{width:7px; height:7px; border-radius:2px; background:currentColor; opacity:.7;}
+  .nav button.on i{background:var(--cyan); opacity:1; box-shadow:0 0 10px var(--cyan);}
+  .side-foot{margin-top:auto; font-size:11px; color:var(--dim); line-height:1.8; border-top:1px solid var(--line); padding-top:14px;}
+  .side-foot b{color:var(--muted); font-weight:500;}
+
+  /* ---------- 主区 ---------- */
+  main{flex:1; min-width:0; padding:26px 30px 40px; max-width:1440px;}
+  .top{display:flex; align-items:flex-end; justify-content:space-between; gap:20px; flex-wrap:wrap; margin-bottom:22px;}
+  .top h2{font-size:23px; font-weight:700; letter-spacing:.4px;}
+  .top p{color:var(--muted); font-size:13px; margin-top:6px; line-height:1.7; max-width:760px;}
+  .pills{display:flex; gap:8px; flex-wrap:wrap;}
+  .pill{
+    font-size:11.5px; padding:5px 10px; border-radius:999px; color:var(--muted);
+    border:1px solid var(--line2); background:rgba(16,29,58,.7);
+  }
+  .pill b{color:var(--cyan); font-weight:600;}
+
+  .grid{display:grid; gap:16px;}
+  .g-form{grid-template-columns:1.15fr .85fr;}
+  .g-3{grid-template-columns:repeat(3,1fr);}
+  .g-fault{grid-template-columns:250px 1fr 330px; align-items:start;}
+  .card{
+    background:linear-gradient(180deg, rgba(16,29,58,.92), rgba(12,23,48,.92));
+    border:1px solid var(--line); border-radius:14px; padding:18px 18px 16px;
+    box-shadow:0 12px 34px rgba(2,7,18,.45);
+  }
+  .card h3{font-size:13.5px; font-weight:600; color:#EBF2FF; display:flex; align-items:center; gap:8px; margin-bottom:14px;}
+  .card h3 .tag{
+    font-size:10.5px; color:var(--cyan); border:1px solid rgba(53,208,255,.35);
+    padding:1px 7px; border-radius:5px; font-weight:400; letter-spacing:.4px;
+  }
+  .hint{font-size:11.5px; color:var(--dim); line-height:1.75;}
+
+  /* ---------- 表单 ---------- */
+  .fields{display:grid; grid-template-columns:1fr 1fr; gap:13px 14px;}
+  .field{display:flex; flex-direction:column; gap:6px;}
+  .field label{font-size:11.5px; color:var(--muted); letter-spacing:.3px;}
+  .field label em{color:var(--dim); font-style:normal; font-size:10.5px; margin-left:4px;}
+  select,input[type=number],input[type=text]{
+    appearance:none; width:100%; padding:9px 34px 9px 11px; border-radius:9px;
+    background:#091530; color:var(--text); border:1px solid var(--line2);
+    font-family:inherit; font-size:13px; outline:none; transition:.16s;
+  }
+  select{background-image:linear-gradient(45deg,transparent 50%,#6F86A8 50%),linear-gradient(135deg,#6F86A8 50%,transparent 50%);
+    background-position:calc(100% - 16px) 18px,calc(100% - 11px) 18px; background-size:5px 5px; background-repeat:no-repeat;}
+  select:focus,input:focus{border-color:rgba(53,208,255,.55); box-shadow:0 0 0 3px rgba(53,208,255,.10);}
+  input[type=range]{-webkit-appearance:none; width:100%; height:4px; border-radius:3px; background:linear-gradient(90deg,var(--cyan),rgba(53,208,255,.16)); outline:none;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:14px; height:14px; border-radius:50%; background:#fff; border:3px solid var(--cyan); box-shadow:0 0 12px rgba(53,208,255,.7); cursor:pointer;}
+  .btn{
+    all:unset; cursor:pointer; text-align:center; padding:11px 16px; border-radius:10px;
+    background:linear-gradient(135deg,#1B62B8,#0E3E7A); color:#fff; font-size:13.5px; font-weight:600;
+    border:1px solid rgba(53,208,255,.35); letter-spacing:.5px; transition:.18s;
+  }
+  .btn:hover{filter:brightness(1.14); box-shadow:0 8px 24px rgba(30,90,180,.45);}
+  .btn.ghost{background:rgba(16,29,58,.9); border-color:var(--line2); color:var(--text); font-weight:500;}
+  .btn.small{padding:7px 12px; font-size:12px; border-radius:8px;}
+  .row{display:flex; gap:10px; align-items:center;}
+
+  /* ---------- 判定 ---------- */
+  .verdict{
+    display:flex; align-items:center; gap:16px; padding:16px 20px; border-radius:13px;
+    border:1px solid var(--line2); background:linear-gradient(90deg, rgba(46,204,143,.12), rgba(12,23,48,.2));
+    border-left:4px solid var(--ok);
+  }
+  .verdict.warn{background:linear-gradient(90deg, rgba(240,169,59,.13), rgba(12,23,48,.2)); border-left-color:var(--warn);}
+  .verdict.bad{background:linear-gradient(90deg, rgba(226,86,74,.14), rgba(12,23,48,.2)); border-left-color:var(--bad);}
+  .verdict .big{font-size:19px; font-weight:700; letter-spacing:.5px;}
+  .verdict .sub{font-size:12px; color:var(--muted); margin-top:4px;}
+  .verdict .score{margin-left:auto; text-align:right; font-size:11.5px; color:var(--dim); line-height:1.7;}
+  .verdict .score b{display:block; font-size:22px; color:#fff; font-weight:700; font-family:"Cascadia Mono",monospace;}
+
+  .chk{border:1px solid var(--line); border-radius:12px; padding:14px 15px; background:rgba(9,21,48,.55);}
+  .chk .hd{display:flex; align-items:center; gap:8px; margin-bottom:10px;}
+  .chk .hd b{font-size:13px; font-weight:600;}
+  .chk .hd .st{margin-left:auto; font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid;}
+  .st.ok{color:var(--ok); border-color:rgba(46,204,143,.45); background:rgba(46,204,143,.10);}
+  .st.warn{color:var(--warn); border-color:rgba(240,169,59,.45); background:rgba(240,169,59,.10);}
+  .st.bad{color:var(--bad); border-color:rgba(226,86,74,.45); background:rgba(226,86,74,.10);}
+  .chk ul{list-style:none; display:flex; flex-direction:column; gap:7px;}
+  .chk li{font-size:12.3px; color:#B9C7DE; line-height:1.7; padding-left:14px; position:relative;}
+  .chk li:before{content:""; position:absolute; left:0; top:8px; width:5px; height:5px; border-radius:50%; background:var(--cyan); opacity:.75;}
+  .chk li b{color:#fff; font-weight:600;}
+  .codes{display:flex; gap:6px; flex-wrap:wrap; margin-top:11px;}
+  .code{font-size:10.5px; color:var(--cyan); border:1px solid rgba(53,208,255,.30); background:rgba(53,208,255,.07); padding:2px 7px; border-radius:5px;}
+
+  /* ---------- 矩阵 ---------- */
+  .matrix{display:grid; grid-template-columns:92px repeat(5,1fr); gap:5px; font-size:10.8px;}
+  .matrix .h{color:var(--muted); text-align:center; padding:4px 0; font-size:10.5px; line-height:1.4;}
+  .matrix .rh{color:var(--muted); display:flex; align-items:center; font-size:10.5px; line-height:1.35;}
+  .cell{
+    border-radius:6px; padding:8px 4px; text-align:center; border:1px solid transparent;
+    color:#8FA2BF; background:rgba(120,150,200,.06); font-size:10.5px; line-height:1.4;
+  }
+  .cell.v2{background:rgba(46,204,143,.13); color:#7FE3BC;}
+  .cell.v1{background:rgba(240,169,59,.13); color:#F3C079;}
+  .cell.v0{background:rgba(120,150,200,.07); color:#6C7E9C;}
+  .cell.hit{border-color:#fff; box-shadow:0 0 0 2px rgba(53,208,255,.35), 0 0 18px rgba(53,208,255,.28); color:#fff; font-weight:600;}
+
+  /* ---------- 栅格地图 ---------- */
+  .mapwrap{position:relative; border-radius:12px; overflow:hidden; border:1px solid var(--line); background:#060E20;}
+  #map{display:block; width:100%; height:auto;}
+  .legend{display:flex; gap:14px; flex-wrap:wrap; margin-top:10px; font-size:11px; color:var(--muted);}
+  .legend span{display:flex; align-items:center; gap:6px;}
+  .legend i{width:10px; height:10px; border-radius:3px; display:inline-block;}
+
+  /* ---------- 处置日志 ---------- */
+  .steps{display:flex; gap:8px; margin-bottom:14px;}
+  .step{
+    flex:1; border:1px solid var(--line); border-radius:10px; padding:9px 10px; background:rgba(9,21,48,.5);
+    opacity:.45; transition:.25s;
+  }
+  .step.on{opacity:1; border-color:rgba(53,208,255,.55); box-shadow:0 0 20px rgba(53,208,255,.18) inset;}
+  .step.done{opacity:1; border-color:rgba(46,204,143,.42);}
+  .step b{font-size:11.5px; display:block; color:#E7F0FF;}
+  .step span{font-size:10px; color:var(--dim);}
+  .log{display:flex; flex-direction:column; gap:0; max-height:400px; overflow:auto;}
+  .log .item{display:grid; grid-template-columns:66px 1fr; gap:10px; padding:9px 0; border-bottom:1px dashed rgba(120,170,255,.13);}
+  .log .item:last-child{border-bottom:none;}
+  .log .t{font-size:10.5px; color:var(--cyan); font-family:"Cascadia Mono",monospace; padding-top:1px;}
+  .log .m{font-size:12px; color:#B9C7DE; line-height:1.65;}
+  .log .m b{color:#fff;}
+  .log .m em{font-style:normal; color:var(--warn);}
+  .bd{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px; font-size:11.5px;}
+  .bd div{background:rgba(9,21,48,.6); border:1px solid var(--line); border-radius:8px; padding:8px 10px; color:var(--muted);}
+  .bd b{display:block; color:#fff; font-size:12.2px; font-family:"Cascadia Mono",monospace; margin-top:3px; letter-spacing:.2px; white-space:nowrap;}
+
+  /* ---------- 接口 ---------- */
+  .api{display:flex; flex-direction:column; gap:14px;}
+  .ep{border:1px solid var(--line); border-radius:12px; overflow:hidden; background:rgba(9,21,48,.55);}
+  .ep .bar{display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid var(--line); flex-wrap:wrap;}
+  .method{font-size:10.5px; font-weight:700; padding:3px 8px; border-radius:5px; letter-spacing:.5px;}
+  .method.get{background:rgba(46,204,143,.16); color:#63DDAF; border:1px solid rgba(46,204,143,.35);}
+  .method.post{background:rgba(53,208,255,.14); color:var(--cyan); border:1px solid rgba(53,208,255,.35);}
+  .path{font-family:"Cascadia Mono",monospace; font-size:12.5px; color:#DCE7F8;}
+  .ep .bar .d{font-size:11.5px; color:var(--dim); margin-left:auto;}
+  .ep pre{
+    margin:0; padding:13px 15px; font-family:"Cascadia Mono",monospace; font-size:11.5px;
+    color:#9FD6F5; line-height:1.85; overflow:auto; max-height:300px; background:rgba(4,10,22,.75);
+  }
+  .ep pre .k{color:#8AB4F8;} .ep pre .s{color:#8CE0B0;} .ep pre .n{color:#F3C079;}
+  .tabs{display:flex; gap:8px; margin-bottom:6px;}
+  .tabs button{all:unset; cursor:pointer; font-size:11.5px; color:var(--muted); padding:5px 11px; border-radius:7px; border:1px solid var(--line);}
+  .tabs button.on{color:#fff; border-color:rgba(53,208,255,.5); background:rgba(53,208,255,.10);}
+  .view{display:none;}
+  .view.on{display:block; animation:fade .28s ease;}
+  @keyframes fade{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;}}
+
+  @media (max-width:1180px){
+    .g-form,.g-fault,.g-3{grid-template-columns:1fr;}
+    .side{position:static; height:auto; width:100%; flex:0 0 auto;}
+    .app{flex-direction:column;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ================= 侧栏 ================= -->
+  <aside class="side">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#7FE4FF" stroke-width="1.7" stroke-linecap="round">
+          <path d="M3 17c4-1 5-9 9-9s5 8 9 9"/><circle cx="12" cy="4.6" r="1.5"/><path d="M8.5 20.5h7"/>
+        </svg>
+      </div>
+      <div>
+        <h1>天轨 · 检测平台</h1>
+        <p>RULE ENGINE SANDBOX</p>
+      </div>
+    </div>
+    <nav class="nav">
+      <button class="on" data-view="v-check"><i></i>规则合规检测</button>
+      <button data-view="v-fault"><i></i>故障处置仿真</button>
+      <button data-view="v-api"><i></i>接口与规则库</button>
+    </nav>
+    <div class="side-foot">
+      <b>数据口径</b><br>
+      国家底线：真高 120 m<br>
+      判据为工程设定值<br>
+      实测后回写规则库<br><br>
+      <b>接口模式</b><br>
+      <span id="apiMode" class="mono">MOCK / local</span>
+    </div>
+  </aside>
+
+  <!-- ================= 主区 ================= -->
+  <main>
+    <!-- ---------- 视图一：合规检测 ---------- -->
+    <section class="view on" id="v-check">
+      <div class="top">
+        <div>
+          <h2>规则合规检测</h2>
+          <p>输入机型、商载、计划真高与航段信息，平台按规则库逐条校验：载重—机型—高度层是否匹配、是否越过管制空域、线缆与落点风险是否可控，并给出可追溯的裁定编号。</p>
+        </div>
+        <div class="pills">
+          <span class="pill">规则版本 <b>v2026.12</b></span>
+          <span class="pill">校验项 <b id="ruleCount">9</b></span>
+          <span class="pill">平均时延 <b>≤300 ms</b></span>
+        </div>
+      </div>
+
+      <div class="grid g-form" style="margin-bottom:16px;">
+        <div class="card">
+          <h3>参数输入 <span class="tag">INPUT</span></h3>
+          <div class="fields">
+            <div class="field">
+              <label>运行城市<em>决定适飞空域与高度上限</em></label>
+              <select id="f-city"></select>
+            </div>
+            <div class="field">
+              <label>机型类别<em>按最大起飞重量划分</em></label>
+              <select id="f-type">
+                <option value="micro">微型（起飞重量 &lt; 0.25 kg）</option>
+                <option value="light" selected>轻型（≤ 7 kg）</option>
+                <option value="small">小型（≤ 15 kg）</option>
+                <option value="medium">中型（≤ 150 kg）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>商载重量（kg）</label>
+              <input type="number" id="f-payload" value="2.5" min="0" max="150" step="0.1">
+            </div>
+            <div class="field">
+              <label>计划真高（m）<em id="altLabel">75 m</em></label>
+              <input type="range" id="f-alt" min="10" max="200" step="5" value="75">
+            </div>
+            <div class="field">
+              <label>航段类型</label>
+              <select id="f-seg">
+                <option value="end" selected>末端配送段</option>
+                <option value="trunk">跨区干线段</option>
+                <option value="emerg">应急穿越段</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>距最近线缆走廊（m）</label>
+              <input type="number" id="f-wire" value="30" min="0" max="400" step="1">
+            </div>
+            <div class="field">
+              <label>可用备用落点（个）</label>
+              <input type="number" id="f-pads" value="2" min="0" max="9" step="1">
+            </div>
+            <div class="field">
+              <label>运行时段</label>
+              <select id="f-time">
+                <option value="day" selected>昼间（能见度 ≥ 2 km）</option>
+                <option value="night">夜间 / 低能见度</option>
+              </select>
+            </div>
+          </div>
+          <div class="row" style="margin-top:16px;">
+            <button class="btn" id="btn-check" style="flex:1;">执行检测</button>
+            <button class="btn ghost small" id="btn-reset">重置</button>
+          </div>
+          <p class="hint" style="margin-top:12px;">提示：把真高拉到 125 m 以上、商载填到机型能力之外，或把距线缆改到 10 m 以内，可以看到“不放行”的判定路径。</p>
+        </div>
+
+        <div class="card">
+          <h3>载重—高度层匹配矩阵 <span class="tag">MATRIX</span></h3>
+          <div class="matrix" id="matrix"></div>
+          <p class="hint" style="margin-top:12px;">绿色为推荐，橙色为限用或需审批，灰色为不适用；白色描边为当前参数落入的格子。</p>
+          <div class="bd" style="margin-top:14px;">
+            <div>建议高度层<b id="k-layer">干线层 120—150 m</b></div>
+            <div>预计坠落散布半径<b id="k-radius">42 m</b></div>
+            <div>安全区半径（1.5×）<b id="k-zone">63 m</b></div>
+            <div>商载利用率<b id="k-use">62%</b></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="verdict" id="verdict" style="margin-bottom:16px;">
+        <div>
+          <div class="big">待检测</div>
+          <div class="sub">左侧填写参数后点击「执行检测」</div>
+        </div>
+        <div class="score">规则命中<b>—</b></div>
+      </div>
+
+      <div class="grid g-3" id="checks"></div>
+    </section>
+
+    <!-- ---------- 视图二：故障处置 ---------- -->
+    <section class="view" id="v-fault">
+      <div class="top">
+        <div>
+          <h2>故障处置仿真</h2>
+          <p>模拟一起飞行中故障，走完整条处置链：机载自检 → 平台告警 → 无人区栅格选点 → 开伞或受控迫降 → 北斗上报与人员到场。地图为 10 m 栅格示意，落点评分只用于演示判据顺序。</p>
+        </div>
+        <div class="pills">
+          <span class="pill">开伞阈值 <b>真高 20 m</b></span>
+          <span class="pill">告警时延 <b>≤300 ms</b></span>
+          <span class="pill">到场要求 <b>≤15 min</b></span>
+        </div>
+      </div>
+
+      <div class="grid g-fault">
+        <div class="card">
+          <h3>故障注入 <span class="tag">INJECT</span></h3>
+          <div class="field" style="margin-bottom:12px;">
+            <label>故障类型</label>
+            <select id="fault-type">
+              <option value="power">动力失效（单侧动力下降）</option>
+              <option value="link">链路中断（C2 失联）</option>
+              <option value="gnss">定位跳变（北斗置信度降级）</option>
+              <option value="wind">突风超限（7 级以上）</option>
+            </select>
+          </div>
+          <div class="field" style="margin-bottom:12px;">
+            <label>当前真高（m）<em id="fhLabel">85 m</em></label>
+            <input type="range" id="fault-alt" min="8" max="140" step="1" value="85">
+          </div>
+          <div class="field" style="margin-bottom:14px;">
+            <label>距最近落点（m）</label>
+            <input type="number" id="fault-dist" value="260" min="20" max="2000" step="10">
+          </div>
+          <button class="btn" id="btn-fault" style="width:100%;">触发故障并执行处置</button>
+          <p class="hint" style="margin-top:12px;">真高低于 20 m 时不会开伞，改为受控迫降并保持最小伤害方向。</p>
+          <div class="bd" style="margin-top:14px;">
+            <div>处置用时<b id="k-dt">—</b></div>
+            <div>上报方式<b id="k-link">—</b></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>无人区栅格与落点选择 <span class="tag">10 m GRID</span></h3>
+          <div class="mapwrap"><svg id="map" viewBox="0 0 480 320" preserveAspectRatio="xMidYMid meet"></svg></div>
+          <div class="legend">
+            <span><i style="background:#1D3A66"></i>建筑（高后果）</span>
+            <span><i style="background:#2B2F3A"></i>车行道</span>
+            <span><i style="background:#123A4E"></i>水面</span>
+            <span><i style="background:#133A2B"></i>绿地（备降）</span>
+            <span><i style="background:#B23A2E"></i>线缆走廊</span>
+            <span><i style="background:#35D0FF"></i>选用落点</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>处置链与上报 <span class="tag">TIMELINE</span></h3>
+          <div class="steps" id="steps">
+            <div class="step" data-s="0"><b>① 自检</b><span>50 ms</span></div>
+            <div class="step" data-s="1"><b>② 告警</b><span>300 ms</span></div>
+            <div class="step" data-s="2"><b>③ 选点</b><span>1 s</span></div>
+            <div class="step" data-s="3"><b>④ 开伞</b><span>3 s</span></div>
+            <div class="step" data-s="4"><b>⑤ 到场</b><span>15 min</span></div>
+          </div>
+          <div class="log" id="fault-log">
+            <div class="item"><div class="t">—</div><div class="m">等待注入故障。点击左侧按钮后，处置链会按真实先后顺序展开。</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- 视图三：接口 ---------- -->
+    <section class="view" id="v-api">
+      <div class="top">
+        <div>
+          <h2>接口与规则库</h2>
+          <p>当前页面运行在「前端 + 模拟接口」模式：数据来自内联 mock，接口路径与字段按真实契约预留。把 <span class="mono" style="color:#35D0FF">API_BASE</span> 改成后端地址后，同一份页面即切换为真实调用，前端不用改一行。</p>
+        </div>
+        <div class="pills">
+          <span class="pill">契约版本 <b>1.0</b></span>
+          <span class="pill">接口数 <b>3</b></span>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <h3>运行模式 <span class="tag">CONFIG</span></h3>
+        <div class="fields" style="grid-template-columns:1fr 1fr 1fr;">
+          <div class="field">
+            <label>API_BASE<em>留空即使用本地 mock</em></label>
+            <input type="text" id="apiBase" value="" placeholder="https://api.your-domain.com">
+          </div>
+          <div class="field">
+            <label>模拟时延（ms）</label>
+            <input type="number" id="apiDelay" value="220" min="0" max="3000" step="10">
+          </div>
+          <div class="field">
+            <label>当前状态</label>
+            <input type="text" id="apiState" value="MOCK / local" readonly>
+          </div>
+        </div>
+        <p class="hint" style="margin-top:12px;">mock 数据与真实响应共用同一套结构：<span class="mono">verdict</span>、<span class="mono">checks[]</span>、<span class="mono">codes[]</span>、<span class="mono">metrics{}</span>。后端只要按这个结构返回，页面即可直接使用。</p>
+      </div>
+
+      <div class="api" id="apiList"></div>
+
+      <div class="card" style="margin-top:16px;">
+        <h3>规则库摘要 <span class="tag">RULES</span></h3>
+        <div class="matrix" id="ruleTable" style="grid-template-columns:72px 1fr 108px;"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* =========================================================
+   0 · 模拟接口层（前端 + 模拟接口）
+   把 API_BASE 写成后端地址，即可切换为真实 HTTP 调用；
+   数据结构在 mock 与真实响应之间保持一致。
+   ========================================================= */
+var API_BASE = "";
+var API_DELAY = 220;
+
+/* ---- mock 数据：城市与高度配置 ---- */
+var CITIES = [
+  { id: "shenzhen", name: "深圳", maxAlt: 120, coverage: "120 m 以下适飞空域覆盖市域 75% 以上（2026-06 起）",
+    req: "长期许可 + 飞行前备案（特区条例）", note: "固定空域常态化飞行可申请长期许可" },
+  { id: "changsha", name: "长沙", maxAlt: 120, coverage: "按 UOM 与地方公告公布的适飞空域执行",
+    req: "适飞空域内免申请，管制空域需批准", note: "地方公告可能调整适飞范围，需运行时拉取" },
+  { id: "hefei", name: "合肥", maxAlt: 120, coverage: "按 UOM 与地方公告公布的适飞空域执行",
+    req: "适飞空域内免申请，管制空域需批准", note: "eVTOL 试点城市，600 m 以下由地方管理" },
+  { id: "custom", name: "自定义 / 其他城市", maxAlt: 120, coverage: "以属地政府公布的适飞空域为准",
+    req: "按属地规定申请", note: "无本地配置时按国家底线 120 m 保守执行" }
+];
+
+/* ---- mock：规则库 ---- */
+var RULES = [
+  { id: "R-01", name: "真高 120 m 上限", basis: "条例第十九条", val: ">120 m 需批准编号" },
+  { id: "R-02", name: "机型与商载匹配", basis: "条例分类 + 厂商能力", val: "商载不得超机型能力" },
+  { id: "R-03", name: "航段与高度层匹配", basis: "项目分层设计", val: "末端 60—90 / 干线 120—150" },
+  { id: "R-04", name: "线缆净空与机载复核", basis: "项目工程设定", val: "跨线净空 ≥10 m" },
+  { id: "R-05", name: "禁降带与安全区", basis: "坠落散布模型", val: "安全区 = 1.5×散布半径" },
+  { id: "R-06", name: "备用落点可用性", basis: "项目工程设定", val: "至少 1 个可用备降点" },
+  { id: "R-07", name: "夜间与低能见度限制", basis: "项目工程设定", val: "盲区段禁止跨越" },
+  { id: "R-08", name: "临时管制动态输入", basis: "条例第二十条", val: "公告即生效，触发改航" },
+  { id: "R-09", name: "开伞与受控迫降阈值", basis: "工程设定 / 伞衣标定", val: "真高 20 m 以下不开伞" }
+];
+
+var TYPE_CAP = { micro: 0.25, light: 4, small: 15, medium: 150 };
+var TYPE_NAME = { micro: "微型", light: "轻型", small: "小型", medium: "中型" };
+/* 矩阵：行=高度层，列=商载档；0 不适用 / 1 限用需审批 / 2 推荐 */
+var MATRIX = {
+  cols: ["≤0.25", "0.25—4", "4—15", "15—40", "40—150"],
+  rows: [
+    { key: "trunk", name: "干线 120—150", vals: [0, 1, 2, 2, 1] },
+    { key: "buffer", name: "缓冲 90—120", vals: [0, 0, 1, 1, 0] },
+    { key: "end", name: "末端 60—90", vals: [2, 2, 2, 1, 0] },
+    { key: "emerg", name: "应急 30—60", vals: [1, 1, 1, 0, 0] }
+  ]
+};
+
+/* ---- 通用工具 ---- */
+function $(s, r) { return (r || document).querySelector(s); }
+function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+/* ---- 模拟接口：与真实 HTTP 同构 ---- */
+var api = {
+  delay: function () {
+    return new Promise(function (res) { setTimeout(res, API_DELAY); });
+  },
+  getCities: function () {
+    return api.delay().then(function () { return { ok: true, data: CITIES }; });
+  },
+  rules: function () {
+    return api.delay().then(function () { return { ok: true, data: RULES }; });
+  },
+  /* POST /v1/compliance/check */
+  checkCompliance: function (input) {
+    return api.delay().then(function () { return { ok: true, data: engine.check(input) }; });
+  },
+  /* POST /v1/fault/simulate */
+  simulateFault: function (input) {
+    return api.delay().then(function () { return { ok: true, data: engine.fault(input) }; });
+  }
+};
+
+/* =========================================================
+   1 · 规则引擎（纯函数，便于后端复用同一套判据）
+   ========================================================= */
+var engine = {
+  layerOf: function (h) {
+    if (h > 120) return { key: "trunk", name: "干线以上（超上限）" };
+    if (h > 90) return { key: "buffer", name: "缓冲层 90—120 m" };
+    if (h > 60) return { key: "end", name: "末端层 60—90 m" };
+    return { key: "emerg", name: "应急层 30—60 m" };
+  },
+  colOf: function (p) {
+    if (p <= 0.25) return 0;
+    if (p <= 4) return 1;
+    if (p <= 15) return 2;
+    if (p <= 40) return 3;
+    return 4;
+  },
+  scatter: function (h) {           /* r = (v + w)·√(2h/g) */
+    var v = 10, w = 5, g = 9.8;
+    return (v + w) * Math.sqrt((2 * h) / g);
+  },
+  check: function (i) {
+    var city = CITIES.filter(function (c) { return c.id === i.city; })[0] || CITIES[0];
+    var layer = engine.layerOf(i.alt);
+    var col = engine.colOf(i.payload);
+    var row = MATRIX.rows.filter(function (r) { return r.key === layer.key; })[0];
+    var cell = row ? row.vals[col] : 0;
+    var cap = TYPE_CAP[i.type];
+    var radius = engine.scatter(i.alt);
+    var zone = radius * 1.5;
+
+    var c1 = [], c2 = [], c3 = [], codes = [], level = 0;   /* 0 通过 1 限制 2 不放行 */
+    var l1 = 0, l2 = 0, l3 = 0;
+
+    /* --- ① 载重与机型 --- */
+    if (i.payload > cap) {
+      c1.push("商载 <b>" + i.payload + " kg</b> 超出" + TYPE_NAME[i.type] + "机能力上限 <b>" + cap + " kg</b>，应改用更大一类机型。");
+      l1 = 2; codes.push("R-02");
+    } else {
+      var use = Math.round((i.payload / cap) * 100);
+      c1.push("商载 <b>" + i.payload + " kg</b> 落在" + TYPE_NAME[i.type] + "机能力区间内，利用率 <b>" + use + "%</b>。");
+    }
+    if (cell === 0) {
+      c1.push("商载档与" + layer.name + " <b>不适用</b>：该组合在矩阵中无授权路径，须换层或换机型。");
+      l1 = 2; codes.push("R-03");
+    } else if (cell === 1) {
+      c1.push(layer.name + "对该商载档为 <b>限用 / 需审批</b>：须逐次申请并附降级预案。");
+      if (l1 < 1) l1 = 1;
+      codes.push("R-03");
+    } else {
+      c1.push(layer.name + "对该商载档为 <b>推荐</b>，可直接进入路权裁定。");
+    }
+    if (i.type === "medium" && (layer.key === "end" || layer.key === "emerg")) {
+      c1.push("中型机进入末端或应急层，需指定专用降落点，同一时段同点仅接 <b>1 架</b>。");
+      if (l1 < 1) l1 = 1;
+      codes.push("R-03");
+    }
+
+    /* --- ② 高度与空域 --- */
+    if (i.alt > city.maxAlt) {
+      c2.push("计划真高 <b>" + i.alt + " m</b> 超过" + city.name + "适飞上限 <b>" + city.maxAlt + " m</b>，属管制空域，须持批准编号。");
+      l2 = 2; codes.push("R-01");
+    } else {
+      c2.push("真高 <b>" + i.alt + " m</b> 在" + city.name + "适飞空域内（上限 " + city.maxAlt + " m），符合 R-01。");
+      if (i.alt > city.maxAlt - 15) {
+        c2.push("距上限不足 15 m，建议留出 <b>10 m</b> 余量以吸收气压高度误差。");
+        if (l2 < 1) l2 = 1;
+        codes.push("R-01");
+      }
+    }
+    c2.push("合规路径：<b>" + city.req + "</b>；临时管制按公告即时生效，需运行时拉取。");
+    if (i.time === "night") {
+      c2.push("夜间或低能见度运行：未勘明区段禁止跨越，仅允许在已建档走廊内飞行。");
+      if (l2 < 1) l2 = 1;
+      codes.push("R-07");
+    }
+
+    /* --- ③ 线缆与落点 --- */
+    if (i.wire < 10) {
+      c3.push("距线缆走廊 <b>" + i.wire + " m</b>，落入跨线净空保护带（&lt;10 m），<b>禁止</b>在此高度层穿越。");
+      l3 = 2; codes.push("R-04");
+    } else if (i.wire < 25) {
+      c3.push("距线缆 <b>" + i.wire + " m</b> 处于机载复核距离内：须降速至 <b>5 m/s</b> 以下，检出不确定即绕行。");
+      if (l3 < 1) l3 = 1;
+      codes.push("R-04");
+    } else {
+      c3.push("距线缆 <b>" + i.wire + " m</b> 在复核距离之外，按已知线缆库与固定跨越点通过。");
+    }
+    c3.push("预计坠落散布半径 <b>" + radius.toFixed(0) + " m</b>，地面安全区半径 <b>" + zone.toFixed(0) + " m</b>：区内不得有固定人流。");
+    if (i.pads < 1) {
+      c3.push("可用备用落点 <b>0</b> 个，不满足降级要求。");
+      l3 = 2; codes.push("R-06");
+    } else {
+      c3.push("备用落点 <b>" + i.pads + "</b> 个，满足“至少 1 个同侧、60 秒可达”的要求。");
+    }
+
+    level = Math.max(l1, l2, l3);
+
+    var verdictText = level === 0 ? "放行" : level === 1 ? "限制放行" : "不予放行";
+    var verdictSub = level === 0
+      ? "全部校验项通过，可进入路权与间隔裁定。"
+      : level === 1
+        ? "存在需附加条件的校验项，按下列条件执行后方可放行。"
+        : "存在硬性冲突，须调整参数或取得批准后重报。";
+
+    return {
+      verdict: { level: level, text: verdictText, sub: verdictSub, hits: codes.length },
+      checks: [
+        { title: "载重与机型", state: stateOf(l1), items: c1, codes: ["R-02", "R-03"] },
+        { title: "高度与空域", state: stateOf(l2), items: c2, codes: ["R-01", "R-07", "R-08"] },
+        { title: "线缆与落点", state: stateOf(l3), items: c3, codes: ["R-04", "R-05", "R-06"] }
+      ],
+      metrics: {
+        layer: layer.name, radius: radius.toFixed(0), zone: zone.toFixed(0),
+        use: Math.round((i.payload / cap) * 100) + "%",
+        row: layer.key, col: col, cell: cell,
+        cityReq: city.req, coverage: city.coverage
+      }
+    };
+  },
+  fault: function (i) {
+    var open = i.alt >= 20;
+    var radius = engine.scatter(i.alt);
+    var pts = [
+      { id: "L1", x: 9.6, y: 4.2, name: "公园绿地", risk: 1, note: "无人停留时段可进" },
+      { id: "L2", x: 15.4, y: 11.2, name: "水面北岸", risk: 2, note: "落水后可回收，需打捞" },
+      { id: "L3", x: 5.2, y: 12.6, name: "停车场空地", risk: 3, note: "白天有车辆与人流" },
+      { id: "L4", x: 19.2, y: 4.6, name: "在建工地围挡内", risk: 3, note: "权属未明，不建议" }
+    ];
+    var wire = i.type === "power" || i.type === "wind";
+    var pickup = pts.slice().sort(function (a, b) {
+      var sa = a.risk + (wire && Math.abs(a.x - 11.5) < 1.6 ? 5 : 0);
+      var sb = b.risk + (wire && Math.abs(b.x - 11.5) < 1.6 ? 5 : 0);
+      return sa - sb;
+    })[0];
+    var link = i.type === "link";
+    var eta = Math.max(3, Math.round(i.dist / 60 + 3));
+    return {
+      chose: pickup, points: pts, radius: radius.toFixed(0), open: open, eta: eta,
+      link: link, dist: i.dist, alt: i.alt,
+      steps: [
+        { t: "+0 ms", m: "机载自检检出异常：<b>" + faultName(i.type) + "</b>，健康度事件已上报，保留前后 30 s 数据。" },
+        { t: "+280 ms", m: "平台生成告警：置信度 <b>" + (i.type === "link" ? "0.92" : "0.96") + "</b>，建议动作 <b>" + (open ? "改航至最近落点并准备开伞" : "立即受控迫降") + "</b>。" },
+        { t: "+0.9 s", m: "落点重算完成：比对 10 m 栅格无人区图层，选用 <b>" + pickup.id + " " + pickup.name + "</b>，排除线缆走廊正下方带状区域。" },
+        { t: "+2.4 s", m: open
+            ? "开伞指令下发：真高 <b>" + i.alt + " m</b> ≥ 阈值 20 m，电动脉冲开伞，伞衣展开后按风场漂移，预计散布 <b>" + radius.toFixed(0) + " m</b>。"
+            : "真高 <b>" + i.alt + " m</b> 低于开伞阈值，改为 <b>受控迫降</b>：保持最小伤害方向，落点收敛至 " + pickup.id + "。" },
+        { t: "+3.0 s", m: (link ? "链路中断，改用 <b>北斗短报文</b> 每 30 s 回传位置与状态。" : "北斗定位按 <b>1 Hz</b> 上报，同步推送交管" + (wire ? "与线缆产权单位" : "与属地值班") + "。") },
+        { t: "+" + eta + " min", m: "就近值守人员到场：警戒、断电确认、取证回收；全过程写入处置台账，供事后责任划分。" }
+      ]
+    };
+  }
+};
+
+function faultName(t) {
+  return { power: "单侧动力下降", link: "C2 链路中断", gnss: "北斗置信度降级", wind: "突风超限" }[t] || t;
+}
+function stateOf(l) { return l === 2 ? "bad" : l === 1 ? "warn" : "ok"; }
+
+/* =========================================================
+   2 · 视图一：合规检测渲染
+   ========================================================= */
+function buildMatrix() {
+  var box = $("#matrix");
+  var html = '<div class="h"></div>';
+  MATRIX.cols.forEach(function (c) { html += '<div class="h">' + c + ' kg</div>'; });
+  MATRIX.rows.forEach(function (r) {
+    html += '<div class="rh">' + r.name + ' m</div>';
+    r.vals.forEach(function (v, j) {
+      var label = v === 2 ? "推荐" : v === 1 ? "限用" : "不适用";
+      html += '<div class="cell v' + v + '" data-row="' + r.key + '" data-col="' + j + '">' + label + '</div>';
+    });
+  });
+  box.innerHTML = html;
+}
+
+function renderCheck(rs) {
+  var v = $("#verdict");
+  v.className = "verdict" + (rs.verdict.level === 1 ? " warn" : rs.verdict.level === 2 ? " bad" : "");
+  v.innerHTML =
+    '<div><div class="big">' + rs.verdict.text + '</div><div class="sub">' + rs.verdict.sub + '</div></div>' +
+    '<div class="score">规则命中<b>' + rs.verdict.hits + ' 条</b></div>';
+
+  var wrap = $("#checks");
+  wrap.innerHTML = rs.checks.map(function (c) {
+    return '<div class="chk">' +
+      '<div class="hd"><b>' + c.title + '</b><span class="st ' + c.state + '">' +
+      (c.state === "ok" ? "通过" : c.state === "warn" ? "需附加条件" : "不通过") + '</span></div>' +
+      '<ul>' + c.items.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>' +
+      '<div class="codes">' + c.codes.map(function (k) { return '<span class="code">' + k + '</span>'; }).join('') + '</div>' +
+      '</div>';
+  }).join('');
+
+  $("#k-layer").textContent = rs.metrics.layer;
+  $("#k-radius").textContent = rs.metrics.radius + " m";
+  $("#k-zone").textContent = rs.metrics.zone + " m";
+  $("#k-use").textContent = rs.metrics.use;
+
+  $$("#matrix .cell").forEach(function (el) { el.classList.remove("hit"); });
+  var hit = $('#matrix .cell[data-row="' + rs.metrics.row + '"][data-col="' + rs.metrics.col + '"]');
+  if (hit) hit.classList.add("hit");
+}
+
+function readInput() {
+  return {
+    city: $("#f-city").value,
+    type: $("#f-type").value,
+    payload: parseFloat($("#f-payload").value) || 0,
+    alt: parseInt($("#f-alt").value, 10),
+    seg: $("#f-seg").value,
+    wire: parseFloat($("#f-wire").value) || 0,
+    pads: parseInt($("#f-pads").value, 10),
+    time: $("#f-time").value
+  };
+}
+
+function runCheck() {
+  var input = readInput();
+  $("#btn-check").textContent = "检测中…";
+  api.checkCompliance(input).then(function (res) {
+    renderCheck(res.data);
+    $("#btn-check").textContent = "执行检测";
+  });
+}
+
+/* =========================================================
+   3 · 视图二：故障处置仿真
+   ========================================================= */
+var MAP = { w: 24, h: 16, cell: 20 };   /* 24×16 格，10 m/格 → 240 m × 160 m */
+
+function drawMap(chose, radius) {
+  var svg = $("#map");
+  var W = MAP.w * MAP.cell, H = MAP.h * MAP.cell;
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  var s = "";
+  s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="#060E20"/>';
+  /* 网格 */
+  for (var x = 0; x <= MAP.w; x++) s += '<line x1="' + x * MAP.cell + '" y1="0" x2="' + x * MAP.cell + '" y2="' + H + '" stroke="rgba(120,170,255,.08)" stroke-width="1"/>';
+  for (var y = 0; y <= MAP.h; y++) s += '<line x1="0" y1="' + y * MAP.cell + '" x2="' + W + '" y2="' + y * MAP.cell + '" stroke="rgba(120,170,255,.08)" stroke-width="1"/>';
+  /* 车行道 */
+  s += '<rect x="0" y="' + 7 * MAP.cell + '" width="' + W + '" height="' + 2 * MAP.cell + '" fill="#2B2F3A"/>';
+  for (var i = 0; i < 12; i++) s += '<rect x="' + (i * 2 + .4) * MAP.cell + '" y="' + (7.9 * MAP.cell) + '" width="' + MAP.cell + '" height="2" fill="rgba(220,230,245,.35)"/>';
+  /* 建筑群 */
+  [[1.6, 1.6, 5, 4.4], [13.6, 1.8, 4.2, 3.2], [17.4, 8.6, 5.4, 5.2], [2.2, 8.8, 3.8, 4.6]].forEach(function (b) {
+    s += '<rect x="' + b[0] * MAP.cell + '" y="' + b[1] * MAP.cell + '" width="' + b[2] * MAP.cell + '" height="' + b[3] * MAP.cell + '" fill="#1D3A66" opacity=".85" rx="3"/>';
+  });
+  /* 水面 */
+  s += '<rect x="' + 13.2 * MAP.cell + '" y="' + 10.4 * MAP.cell + '" width="' + 5.6 * MAP.cell + '" height="' + 3.4 * MAP.cell + '" fill="#123A4E" rx="4"/>';
+  s += '<text x="' + 16 * MAP.cell + '" y="' + 12.4 * MAP.cell + '" fill="#6FA8C4" font-size="9" text-anchor="middle">水面</text>';
+  /* 绿地 */
+  s += '<rect x="' + 8.6 * MAP.cell + '" y="' + 2.6 * MAP.cell + '" width="' + 4.2 * MAP.cell + '" height="' + 3.4 * MAP.cell + '" fill="#133A2B" rx="4"/>';
+  s += '<text x="' + 10.7 * MAP.cell + '" y="' + 4.6 * MAP.cell + '" fill="#6FD3A6" font-size="9" text-anchor="middle">绿地</text>';
+  /* 线缆走廊 */
+  s += '<line x1="' + 11.5 * MAP.cell + '" y1="0" x2="' + 11.5 * MAP.cell + '" y2="' + H + '" stroke="#B23A2E" stroke-width="2" stroke-dasharray="6 5"/>';
+  s += '<text x="' + 11.5 * MAP.cell + '" y="' + (0.7 * MAP.cell) + '" fill="#E28D80" font-size="8.5" text-anchor="middle">10 kV 线缆</text>';
+  /* 候选落点 */
+  [{ id: "L1", x: 9.6, y: 4.2 }, { id: "L2", x: 15.4, y: 11.2 }, { id: "L3", x: 5.2, y: 12.6 }, { id: "L4", x: 19.2, y: 4.6 }].forEach(function (p) {
+    var cx = p.x * MAP.cell, cy = p.y * MAP.cell;
+    s += '<circle cx="' + cx + '" cy="' + cy + '" r="5" fill="rgba(140,170,210,.35)" stroke="rgba(200,220,245,.5)" stroke-width="1"/>';
+    s += '<text x="' + (cx + 8) + '" y="' + (cy + 3.5) + '" fill="#94A8C6" font-size="9">' + p.id + '</text>';
+  });
+  /* 选用落点与散布圈 */
+  if (chose) {
+    var cx2 = chose.x * MAP.cell, cy2 = chose.y * MAP.cell;
+    var r = clamp((radius / 10) * MAP.cell, 8, 70);
+    s += '<circle cx="' + cx2 + '" cy="' + cy2 + '" r="' + r + '" fill="rgba(53,208,255,.09)" stroke="#35D0FF" stroke-width="1.4" stroke-dasharray="4 4"/>';
+    s += '<circle cx="' + cx2 + '" cy="' + cy2 + '" r="7" fill="#35D0FF"/>';
+    s += '<circle cx="' + cx2 + '" cy="' + cy2 + '" r="13" fill="none" stroke="#35D0FF" stroke-width="1" opacity=".55"/>';
+    s += '<text x="' + (cx2 + 16) + '" y="' + (cy2 - 10) + '" fill="#8FE6FF" font-size="10">选用 ' + chose.id + ' ' + chose.name + '</text>';
+    s += '<text x="' + (cx2 + 16) + '" y="' + (cy2 + 3) + '" fill="#7FB9D6" font-size="9">散布 r≈' + radius + ' m</text>';
+  }
+  s += '<text x="6" y="' + (H - 6) + '" fill="#6C7E9C" font-size="8.5">栅格 10 m × 10 m｜范围 240 m × 160 m</text>';
+  svg.innerHTML = s;
+}
+
+function runFault() {
+  var input = {
+    type: $("#fault-type").value,
+    alt: parseInt($("#fault-alt").value, 10),
+    dist: parseFloat($("#fault-dist").value) || 200
+  };
+  var log = $("#fault-log");
+  log.innerHTML = '<div class="item"><div class="t">…</div><div class="m">链路建立，正在读取健康度与无人区图层…</div></div>';
+  $$("#steps .step").forEach(function (s) { s.className = "step"; });
+
+  api.simulateFault(input).then(function (res) {
+    var d = res.data;
+    drawMap(d.chose, parseFloat(d.radius));
+    $("#k-dt").textContent = (d.open ? "3.0 s" : "2.8 s") + " / " + d.eta + " min";
+    $("#k-link").textContent = d.link ? "北斗短报文 30 s" : "北斗定位 1 Hz";
+
+    log.innerHTML = "";
+    d.steps.forEach(function (st, idx) {
+      setTimeout(function () {
+        var el = document.createElement("div");
+        el.className = "item";
+        el.innerHTML = '<div class="t">' + st.t + '</div><div class="m">' + st.m + '</div>';
+        log.appendChild(el);
+        log.scrollTop = log.scrollHeight;
+        $$("#steps .step").forEach(function (s, i) {
+          s.className = "step" + (i < idx ? " done" : i === idx ? " on" : "");
+        });
+      }, idx * 420);
+    });
+    setTimeout(function () {
+      $$("#steps .step").forEach(function (s) { s.classList.add("done"); s.classList.remove("on"); });
+    }, d.steps.length * 420);
+  });
+}
+
+/* =========================================================
+   4 · 视图三：接口文档渲染
+   ========================================================= */
+function jsonBlock(o) {
+  var str = JSON.stringify(o, null, 2);
+  return '<pre>' + str
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/"([^"]+)":/g, '<span class="k">"$1"</span>:')
+    .replace(/: "([^"]*)"/g, ': <span class="s">"$1"</span>')
+    .replace(/: (-?\d+\.?\d*)/g, ': <span class="n">$1</span>') + '</pre>';
+}
+
+var SAMPLE_INPUT = { city: "shenzhen", type: "light", payload: 2.5, alt: 75, seg: "end", wire: 30, pads: 2, time: "day" };
+
+function buildApiDocs() {
+  var resp = engine.check(SAMPLE_INPUT);
+  var fault = engine.fault({ type: "power", alt: 85, dist: 260 });
+
+  var eps = [
+    {
+      method: "GET", path: "/v1/cities", d: "城市高度与合规配置",
+      req: null,
+      res: { ok: true, data: CITIES }
+    },
+    {
+      method: "POST", path: "/v1/compliance/check", d: "合规检测（R-01 ~ R-08）",
+      req: SAMPLE_INPUT,
+      res: { ok: true, data: resp }
+    },
+    {
+      method: "POST", path: "/v1/fault/simulate", d: "故障处置（R-09 与落点选点）",
+      req: { type: "power", alt: 85, dist: 260 },
+      res: { ok: true, data: fault }
+    }
+  ];
+
+  $("#apiList").innerHTML = eps.map(function (e) {
+    return '<div class="ep"><div class="bar">' +
+      '<span class="method ' + e.method.toLowerCase() + '">' + e.method + '</span>' +
+      '<span class="path">' + e.path + '</span>' +
+      '<span class="d">' + e.d + '</span></div>' +
+      (e.req ? '<pre style="border-bottom:1px solid var(--line); color:#9FD6F5;">' +
+        '<span style="color:#6C7E9C">// request</span>\n' + JSON.stringify(e.req, null, 2) + '</pre>' : '') +
+      jsonBlock(e.res) + '</div>';
+  }).join("");
+
+  $("#ruleTable").innerHTML = '<div class="h" style="text-align:left">编号</div><div class="h" style="text-align:left">规则 / 依据</div><div class="h">取值</div>' +
+    RULES.map(function (r) {
+      return '<div class="rh" style="color:#35D0FF; font-family:monospace;">' + r.id + '</div>' +
+        '<div class="rh" style="flex-direction:column; align-items:flex-start; gap:2px;"><span style="color:#DEE7F6">' + r.name + '</span><span style="color:#6C7E9C; font-size:10px">' + r.basis + '</span></div>' +
+        '<div class="cvl" style="font-size:10.5px; color:#8FA2BF; text-align:center; display:flex; align-items:center; justify-content:center;">' + r.val + '</div>';
+    }).join("");
+}
+
+/* =========================================================
+   5 · 初始化与事件
+   ========================================================= */
+function init() {
+  /* 城市选项 */
+  $("#f-city").innerHTML = CITIES.map(function (c) {
+    return '<option value="' + c.id + '">' + c.name + '</option>';
+  }).join("");
+
+  buildMatrix();
+  drawMap(null, 0);
+  buildApiDocs();
+
+  $("#f-alt").addEventListener("input", function () {
+    $("#altLabel").textContent = this.value + " m";
+  });
+  $("#fault-alt").addEventListener("input", function () {
+    $("#fhLabel").textContent = this.value + " m";
+  });
+  $("#btn-check").addEventListener("click", runCheck);
+  $("#btn-reset").addEventListener("click", function () {
+    $("#f-type").value = "light"; $("#f-payload").value = 2.5;
+    $("#f-alt").value = 75; $("#altLabel").textContent = "75 m";
+    $("#f-seg").value = "end"; $("#f-wire").value = 30;
+    $("#f-pads").value = 2; $("#f-time").value = "day";
+    runCheck();
+  });
+  $("#btn-fault").addEventListener("click", runFault);
+
+  ["f-city", "f-type", "f-payload", "f-alt", "f-seg", "f-wire", "f-pads", "f-time"].forEach(function (id) {
+    $("#" + id).addEventListener("change", runCheck);
+  });
+
+  $("#apiBase").addEventListener("change", function () {
+    API_BASE = this.value.trim();
+    var mode = API_BASE ? "LIVE / " + API_BASE : "MOCK / local";
+    $("#apiState").value = mode;
+    $("#apiMode").textContent = mode;
+  });
+  $("#apiDelay").addEventListener("change", function () { API_DELAY = parseInt(this.value, 10) || 0; });
+
+  $$(".nav button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      $$(".nav button").forEach(function (x) { x.classList.remove("on"); });
+      b.classList.add("on");
+      $$(".view").forEach(function (v) { v.classList.remove("on"); });
+      $("#" + b.dataset.view).classList.add("on");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
+
+  runCheck();
+}
+init();
+</script>
+</body>
+</html>
