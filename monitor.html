@@ -228,6 +228,52 @@
   #geoBar .fix{display:flex; align-items:center; gap:5px; color:var(--ok);}
   #geoBar .fix i{width:5px; height:5px; border-radius:50%; background:var(--ok); box-shadow:0 0 7px var(--ok);}
 
+  /* ---------- 空域图层面板 ---------- */
+  #legend{
+    position:absolute; z-index:600; top:70px; right:10px; width:196px;
+    background:rgba(6,14,32,.9); border:1px solid var(--line2); border-radius:10px;
+    backdrop-filter:blur(6px); pointer-events:auto; overflow:hidden;
+  }
+  #legend .lg-hd{
+    display:flex; align-items:center; gap:6px; padding:7px 10px; cursor:pointer;
+    font-size:11px; font-weight:600; color:#EBF2FF; border-bottom:1px solid var(--line);
+    user-select:none;
+  }
+  #legend .lg-hd .dot2{width:5px; height:5px; border-radius:1px; background:var(--cyan); box-shadow:0 0 8px var(--cyan);}
+  #legend .lg-hd em{margin-left:auto; font-style:normal; font-size:9.5px; color:var(--dim);}
+  #legend .lg-body{padding:7px 10px 9px; display:flex; flex-direction:column; gap:5px;}
+  #legend.min .lg-body{display:none;}
+  #legend label{display:flex; align-items:center; gap:6px; font-size:10.5px; color:#B9C7DE; cursor:pointer;}
+  #legend label em{margin-left:auto; font-style:normal; font-size:9px; color:var(--dim);}
+  #legend input[type=checkbox]{
+    appearance:none; width:11px; height:11px; border-radius:3px; flex:0 0 auto;
+    border:1px solid rgba(120,170,255,.45); background:rgba(10,20,40,.9); position:relative; cursor:pointer;
+  }
+  #legend input[type=checkbox]:checked{background:rgba(53,208,255,.75); border-color:rgba(53,208,255,.9);}
+  #legend input[type=checkbox]:checked:after{
+    content:""; position:absolute; left:2px; top:0px; width:3px; height:6px;
+    border-right:1.5px solid #04121F; border-bottom:1.5px solid #04121F; transform:rotate(38deg);
+  }
+  #legend .sw{width:9px; height:9px; border-radius:2px; flex:0 0 auto; display:block;}
+  #legend .sw.nf{background:rgba(226,86,74,.55); border:1px solid #E2564A;}
+  #legend .sw.lf{background:rgba(240,169,59,.45); border:1px solid #F0A93B;}
+  #legend .sw.air{background:rgba(46,204,143,.25); border:1px solid #2ECC8F;}
+  #legend .sw.wire{background:transparent; border:1px dashed #E2564A;}
+  #legend .lg-note{font-size:9px; line-height:1.55; color:#5F7291; margin-top:3px; border-top:1px dashed rgba(120,170,255,.12); padding-top:5px;}
+
+  /* 空域弹窗 */
+  .leaflet-popup-content-wrapper{background:#0A1730; color:#DEE7F6; border:1px solid var(--line2); border-radius:9px;}
+  .leaflet-popup-content{margin:10px 12px; font-size:11px; line-height:1.6;}
+  .leaflet-popup-tip{background:#0A1730;}
+  .leaflet-popup-close-button{color:#8496B4 !important;}
+  .zpp .zp-hd{display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:#fff;}
+  .zpp .zp-hd b{font-family:"JetBrains Mono",monospace; font-size:11px; color:var(--cyan);}
+  .zpp .zp-hd .k{font-size:9px; font-weight:400; padding:1px 5px; border-radius:4px; margin-left:auto;}
+  .zpp .zp-hd .k.nofly{color:#E2564A; background:rgba(226,86,74,.14); border:1px solid rgba(226,86,74,.4);}
+  .zpp .zp-hd .k.limit{color:#F0A93B; background:rgba(240,169,59,.14); border:1px solid rgba(240,169,59,.4);}
+  .zpp .zp-rule{color:#B9C7DE; margin-top:6px;}
+  .zpp .zp-basis{color:#6E82A2; margin-top:6px; font-size:10px; border-top:1px dashed rgba(120,170,255,.14); padding-top:5px;}
+
   /* ---------- 响应式：不依赖视口高度 ---------- */
   @media (max-width:1280px){
     .wrap{height:auto; min-height:0; grid-template-columns:1fr; grid-template-rows:auto;
@@ -237,6 +283,7 @@
     #fleet .fleet-list{max-height:none;}
     #events .ev-body{max-height:220px;}
     .ttl h1{font-size:15px;}
+    #legend{top:66px;}
   }
   @media (max-height:660px) and (min-width:1281px){
     .wrap{height:auto; min-height:0; grid-template-rows:520px 176px;}
@@ -300,6 +347,16 @@
         <div class="kpi"><span>告警</span><b id="kAlert" style="color:#F0A93B">0</b></div>
       </div>
       <div class="ovl br">底图 © 高德 · 航线与点位为演示数据，不作为实际飞行依据</div>
+      <div id="legend" class="min">
+        <div class="lg-hd" id="lgHd"><i class="dot2"></i>空域图层<em id="lgMin">展开</em></div>
+        <div class="lg-body" id="lgBody">
+          <label><input type="checkbox" data-layer="nofly" checked><i class="sw nf"></i>禁飞区<em id="lgNf">—</em></label>
+          <label><input type="checkbox" data-layer="limit" checked><i class="sw lf"></i>限飞区<em id="lgLf">—</em></label>
+          <label><input type="checkbox" data-layer="air" checked><i class="sw air"></i>适飞空域<em>≤120 m</em></label>
+          <label><input type="checkbox" data-layer="wire" checked><i class="sw wire"></i>线缆走廊<em>25 m 复核带</em></label>
+          <p class="lg-note">依据《无人驾驶航空器飞行管理暂行条例》第十七条、第三十一条绘设；军事禁区等涉密目标不作标绘。点击色块区域可查看该区的限制要求与条款。</p>
+        </div>
+      </div>
     </div>
     <div id="strip"></div>
   </section>
@@ -408,15 +465,83 @@ var geo = {
 var HUB = { lat: 28.1988, lng: 112.9812, name: "中心起降场" };
 var CAB = { lat: 28.2022, lng: 112.9762, name: "智能接驳柜" };
 
+/* 110 kV 架空线缆走廊：穿越即触发缓冲区判定 */
 var WIRE = [[28.2185, 112.9720], [28.2110, 112.9768], [28.2035, 112.9810], [28.1960, 112.9852], [28.1885, 112.9895], [28.1810, 112.9938]];
 
+/* 适飞空域（绿）与禁飞/限飞区（依据《无人驾驶航空器飞行管理暂行条例》） */
 var AIRSPACE = [
   [28.2225, 112.9580], [28.2225, 112.9995], [28.1755, 112.9995], [28.1755, 112.9580]
 ];
-var NOFLY = [
-  { name: "净空保护区", poly: [[28.2075, 112.9985], [28.2075, 113.0025], [28.2030, 113.0025], [28.2030, 112.9985]] }
+
+var LAW = "《无人驾驶航空器飞行管理暂行条例》（2023 年公布，2024-01-01 施行）";
+
+/* kind: nofly 禁飞 / limit 限飞；shape: poly 多边形 / circle 圆（圆心+半径 m） */
+var AIRZONES = [
+  {
+    id: "NF-01", kind: "nofly", name: "机场净空保护区", shape: "poly",
+    pts: [[28.2075, 112.9985], [28.2075, 113.0025], [28.2030, 113.0025], [28.2030, 112.9985]],
+    basis: LAW + " 第十七条第（一）（五）项；《运输机场净空保护管理办法》",
+    rule: "机场及其净空保护区内禁止无人机飞行。实机按「跑道端外 20 km、跑道中线两侧各 10 km」划设，图中为等比例缩小示意。"
+  },
+  {
+    id: "NF-02", kind: "nofly", name: "大型交通枢纽（铁路客站）", shape: "circle",
+    c: [28.1935, 113.0095], r: 350,
+    basis: LAW + " 第十七条第（四）项（大型交通枢纽等重要目标及周边一定范围）",
+    rule: "站区及周边 350 m 禁止飞行、起降与悬停；确需作业须报属地空管与铁路部门联合审批。"
+  },
+  {
+    id: "NF-03", kind: "nofly", name: "大型能源电力设施（110 kV 变电站）", shape: "circle",
+    c: [28.2075, 112.9800], r: 150,
+    basis: LAW + " 第十七条第（四）项（大型能源电力设施）",
+    rule: "站界外 150 m 禁飞；进出线缆走廊两侧 25 m 另需机载复核并降速至 5 m/s（对应规则 R-04）。"
+  },
+  {
+    id: "NF-04", kind: "nofly", name: "危险品仓储设施", shape: "circle",
+    c: [28.2160, 112.9900], r: 250,
+    basis: LAW + " 第十七条第（四）项（危险品仓储设施）",
+    rule: "库区周界外 250 m 禁飞；周边飞行须同时报属地应急管理部门备案。"
+  },
+  {
+    id: "NF-05", kind: "nofly", name: "监管场所（脱敏示意）", shape: "circle",
+    c: [28.1830, 112.9730], r: 200,
+    basis: LAW + " 第十七条第（三）项（监管场所）",
+    rule: "监所周界外 200 m 禁飞；演示坐标为脱敏示意，仅表示区域类型，不代表真实位置。"
+  },
+  {
+    id: "LF-01", kind: "limit", name: "人口密集区上空", shape: "poly",
+    pts: [[28.1935, 112.9690], [28.1935, 112.9790], [28.1870, 112.9790], [28.1870, 112.9690]],
+    basis: LAW + " 第三十一条（不得在人群密集区域上空飞行或悬停）",
+    rule: "限飞：真高 ≥ 60 m 通过，禁止在人群正上方悬停与降落，须预先申请空域并按批准航线飞行。"
+  }
 ];
 
+/* 位置涉密、不作地图标绘的类别（仅在图层面板与规则库中提示） */
+var SECRET_ZONES = [
+  { name: "军事禁区、军事管理区", basis: LAW + " 第十七条第（二）项", note: "位置涉密，不在地图上标绘；飞行前须查阅属地空域公告与临时管制通告。" }
+];
+
+function pointInPoly(lat, lng, pts) {
+  var inside = false;
+  for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    var yi = pts[i][0], xi = pts[i][1], yj = pts[j][0], xj = pts[j][1];
+    if (((yi > lat) !== (yj > lat)) && (lng < (xj - xi) * (lat - yi) / (yj - yi) + xi)) inside = !inside;
+  }
+  return inside;
+}
+
+function zoneHit(pos) {
+  for (var i = 0; i < AIRZONES.length; i++) {
+    var z = AIRZONES[i];
+    if (z.shape === "poly") {
+      if (pointInPoly(pos.lat, pos.lng, z.pts)) return z;
+    } else {
+      if (geo.dist(pos, { lat: z.c[0], lng: z.c[1] }) <= z.r) return z;
+    }
+  }
+  return null;
+}
+
+/* ---------- 航线（HUB 出发，往返回环） ---------- */
 var ROUTES = {
   A: [[28.1988, 112.9812], [28.2032, 112.9856], [28.2080, 112.9900], [28.2132, 112.9942]],
   B: [[28.1988, 112.9812], [28.1940, 112.9782], [28.1888, 112.9818], [28.1838, 112.9856]],
@@ -485,6 +610,17 @@ var alerts = 0, doneToday = 47;
    地图
    ========================================================= */
 var map = null, lay = { trails: {}, marks: {} }, tileLayer = null, satOn = false;
+var gAir = null, gNofly = null, gLimit = null, gWire = null;
+
+/* 空域图层弹窗：区号 + 名称 + 限制要求 + 法律依据 */
+function zonePopup(z) {
+  var kindTxt = z.kind === "nofly" ? "禁飞区" : "限飞区";
+  return '<div class="zpp">' +
+    '<div class="zp-hd"><b>' + z.id + "</b>" + z.name + '<span class="k ' + z.kind + '">' + kindTxt + "</span></div>" +
+    '<p class="zp-rule">' + z.rule + "</p>" +
+    '<p class="zp-basis">依据：' + z.basis + "</p>" +
+    "</div>";
+}
 
 function dotIcon(color, label, sel) {
   return L.divIcon({
@@ -503,15 +639,38 @@ function initMap() {
     { subdomains: "1234", maxZoom: 18 }
   ).addTo(map);
 
+  /* 适飞空域 */
+  gAir = L.layerGroup().addTo(map);
   L.polygon(AIRSPACE, { color: "#2ECC8F", weight: 1, dashArray: "5 6", fillColor: "#2ECC8F", fillOpacity: .04 })
-    .addTo(map).bindTooltip("适飞空域（演示范围）");
-  NOFLY.forEach(function (z) {
-    L.polygon(z.poly, { color: "#E2564A", weight: 1.4, fillColor: "#E2564A", fillOpacity: .16 })
-      .addTo(map).bindTooltip(z.name + "：禁止进入");
-  });
-  L.polyline(WIRE, { color: "#E2564A", weight: 2.6, dashArray: "8 6", opacity: .92 })
-    .addTo(map).bindTooltip("110 kV 架空线缆走廊：两侧 25 m 为机载复核带");
+    .addTo(gAir).bindTooltip("适飞空域（真高 120 m 以下，演示范围）");
 
+  /* 禁飞区 / 限飞区：逐区绑定法规依据弹窗 */
+  gNofly = L.layerGroup().addTo(map);
+  gLimit = L.layerGroup().addTo(map);
+  AIRZONES.forEach(function (z) {
+    var isNo = z.kind === "nofly";
+    var st = isNo
+      ? { color: "#E2564A", weight: 1.8, fillColor: "#E2564A", fillOpacity: .24, dashArray: "7 4" }
+      : { color: "#F0A93B", weight: 1.5, fillColor: "#F0A93B", fillOpacity: .14, dashArray: "3 5" };
+    var layer = z.shape === "poly"
+      ? L.polygon(z.pts, st)
+      : L.circle(z.c, Object.assign({ radius: z.r }, st));
+    layer.addTo(isNo ? gNofly : gLimit);
+    layer.bindPopup(zonePopup(z), {
+      maxWidth: 300, className: "zpop", autoPan: true, keepInView: true,
+      autoPanPaddingTopLeft: [14, 84], autoPanPaddingBottomRight: [14, 44]
+    });
+    layer.bindTooltip((isNo ? "禁飞 · " : "限飞 · ") + z.id + " " + z.name, { sticky: true });
+    /* 查看空域详情时自动退出跟随，避免镜头被选中机拽走、弹窗被裁切 */
+    layer.on("popupopen", function () { if (follow) setFollow(false); });
+  });
+
+  /* 线缆走廊 */
+  gWire = L.layerGroup().addTo(map);
+  L.polyline(WIRE, { color: "#E2564A", weight: 2.6, dashArray: "8 6", opacity: .92 })
+    .addTo(gWire).bindTooltip("110 kV 架空线缆走廊：两侧 25 m 为机载复核带");
+
+  /* 起降点 */
   L.marker([HUB.lat, HUB.lng], {
     icon: L.divIcon({ className: "", iconSize: [0, 0], html: '<div class="node"><b></b>' + HUB.name + '</div>' })
   }).addTo(map);
@@ -655,6 +814,7 @@ function stepDrone(d, dtSec) {
   d.hist.push(d.alt);
   if (d.hist.length > 60) d.hist.shift();
 
+  /* 判定与告警 */
   judge(d);
 }
 
@@ -663,23 +823,28 @@ function judge(d) {
   for (var i = 0; i < WIRE.length - 1; i++) wireD = Math.min(wireD, geo.segDist(d.pos, WIRE[i], WIRE[i + 1]));
   d.wireDist = wireD;
 
-  var inNoFly = NOFLY.some(function (z) {
-    var p = z.poly;
-    return d.pos.lat < p[0][0] && d.pos.lat > p[2][0] && d.pos.lng > p[0][1] && d.pos.lng < p[1][1];
-  });
-  if (inNoFly && !d._noFlyLogged) {
-    d._noFlyLogged = true;
-    alerts++;
-    addEvent("bad", d.id, "侵入禁飞区「净空保护区」，已触发改航指令（R-08）");
+  /* 禁飞区 / 限飞区（依据《无人驾驶航空器飞行管理暂行条例》第十七、三十一条） */
+  var hit = zoneHit(d.pos);
+  var hitId = hit ? hit.id : "";
+  if (hit && hit.id !== d._zoneLogged) {
+    d._zoneLogged = hit.id;
+    if (hit.kind === "nofly") {
+      alerts++;
+      addEvent("bad", d.id, "侵入禁飞区「" + hit.name + "」（" + hit.id + "），已触发改航指令（R-08），依据" + hit.basis + "）");
+    } else {
+      addEvent("warn", d.id, "进入限飞区「" + hit.name + "」（" + hit.id + "），真高 ≥ 60 m 通过、禁止悬停（R-08 限飞分支）");
+    }
   }
-  if (!inNoFly) d._noFlyLogged = false;
+  if (!hitId) d._zoneLogged = "";
 
+  /* 线缆缓冲区 */
   if (wireD < 25 && !d._wireLogged) {
     d._wireLogged = true;
     addEvent("warn", d.id, "距线缆走廊 <b>" + wireD.toFixed(0) + " m</b>，进入机载复核带，降速至 5 m/s（R-04）");
   }
   if (wireD > 45) d._wireLogged = false;
 
+  /* 真高上限 */
   if (d.alt > 120 && !d._altLogged) {
     d._altLogged = true;
     alerts++;
@@ -688,12 +853,14 @@ function judge(d) {
   }
   if (d.alt < 118) d._altLogged = false;
 
+  /* 电量 */
   if (d.batt < 25 && !d._battLogged) {
     d._battLogged = true;
     addEvent("warn", d.id, "电量 <b>" + d.batt.toFixed(0) + "%</b>，低于返航阈值 25%，已排队返航");
   }
   if (d.batt > 40) d._battLogged = false;
 
+  /* 随机事件：链路抖动 / 突风 */
   if (Math.random() < 0.012) {
     d.link = clamp(d.link - 22, 44, 100);
     addEvent("warn", d.id, "C2 链路抖动，丢包 <b>" + (1 - d.link / 100).toFixed(2) + "</b>，已切换备份频段");
@@ -702,6 +869,7 @@ function judge(d) {
     addEvent("info", d.id, "突风 <b>" + (6.5 + Math.random() * 2).toFixed(1) + " m/s</b>，姿态补偿生效，航迹偏移 <b>&lt;1.5 m</b>");
   }
 
+  /* 状态机 */
   if (d.state === "故障返航") {
     if (d.alt < 24 && d.faultType === "power") {
       d.state = "开伞迫降";
@@ -1015,6 +1183,25 @@ function init() {
 
   clock();
   setInterval(clock, 1000);
+
+  /* 空域图层面板：计数 / 显隐切换 / 折叠 */
+  var nfCount = AIRZONES.filter(function (z) { return z.kind === "nofly"; }).length;
+  var lfCount = AIRZONES.filter(function (z) { return z.kind === "limit"; }).length;
+  $("#lgNf").textContent = nfCount + " 处";
+  $("#lgLf").textContent = lfCount + " 处";
+  document.querySelectorAll("#legend input[data-layer]").forEach(function (cb) {
+    cb.addEventListener("change", function () {
+      var g = { nofly: gNofly, limit: gLimit, air: gAir, wire: gWire }[cb.dataset.layer];
+      if (!g || !map) return;
+      if (cb.checked) g.addTo(map); else map.removeLayer(g);
+    });
+  });
+  $("#lgHd").addEventListener("click", function () {
+    var box = $("#legend");
+    box.classList.toggle("min");
+    $("#lgMin").textContent = box.classList.contains("min") ? "展开" : "收起";
+  });
+
   renderFleet();
   renderTele();
   renderKPI();
@@ -1023,7 +1210,9 @@ function init() {
   $("#liveState").textContent = "数据流正常 · 1 Hz";
 
   addEvent("ok", "SYS", "监控中心启动，接入机队 <b>" + fleet.length + "</b> 架，数据源：本地模拟 1 Hz");
-  addEvent("info", "SYS", "空域图层加载：适飞区 1、禁飞区 " + NOFLY.length + "、线缆走廊 1 段");
+  addEvent("info", "SYS", "空域图层加载：适飞区 1、禁飞区 " + AIRZONES.filter(function (z) { return z.kind === "nofly"; }).length +
+    " 处、限飞区 " + AIRZONES.filter(function (z) { return z.kind === "limit"; }).length + " 处、线缆走廊 1 段");
+  addEvent("info", "SYS", "禁飞区依据" + LAW + "第十七条、第三十一条绘设；军事禁区等涉密目标不作标绘");
   addEvent("info", "SYS", "机队按片区归类：" + ZONES.map(function (z) { return z.name + " " + z.ids.length + " 架"; }).join("、"));
   fleet.forEach(function (d) {
     addEvent("info", d.id, "起飞 " + d.routeName + " 线，载荷 " + d.load + "，计划真高 " + d.altTarget + " m");
