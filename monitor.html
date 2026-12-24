@@ -172,6 +172,29 @@
   .ev .m{color:#B9C7DE; line-height:1.5;}
   .ev .m b{color:#fff; font-weight:600;}
 
+  /* ---------- 定位模式 ---------- */
+  .wrap.focus{
+    grid-template-columns:0 minmax(0,1fr) 0;
+    grid-template-rows:minmax(0,1fr) 0;
+    grid-template-areas:"fleet map tele" "events events events";
+  }
+  .wrap.focus #fleet,.wrap.focus #tele,.wrap.focus #events{display:none;}
+  .wrap.focus #mapcard{grid-column:1/-1; grid-row:1;}
+  .dmk.sel i{animation:pulse 1.8s ease-out infinite;}
+  @keyframes pulse{
+    0%{box-shadow:0 0 12px currentColor, 0 0 0 0 currentColor;}
+    70%{box-shadow:0 0 16px currentColor, 0 0 0 12px rgba(53,208,255,0);}
+    100%{box-shadow:0 0 12px currentColor, 0 0 0 0 rgba(53,208,255,0);}
+  }
+  #geoBar{
+    position:absolute; left:10px; bottom:10px; z-index:500; pointer-events:none;
+    display:flex; align-items:center; gap:14px; padding:7px 12px; border-radius:8px;
+    background:rgba(6,14,32,.86); border:1px solid var(--line2); backdrop-filter:blur(4px);
+    font-size:11px; color:var(--muted);
+  }
+  #geoBar b{font-family:"JetBrains Mono",monospace; font-size:11.5px; color:#EAF3FF; font-weight:500; letter-spacing:.2px;}
+  #geoBar .fix{display:flex; align-items:center; gap:5px; color:var(--ok);}
+  #geoBar .fix i{width:5px; height:5px; border-radius:50%; background:var(--ok); box-shadow:0 0 7px var(--ok);}
   .ft{grid-column:1/-1; display:none;}
   @media (max-width:1280px){
     body{overflow:auto;}
@@ -202,6 +225,8 @@
     <button class="cbtn on" data-speed="1">1×</button>
     <button class="cbtn" data-speed="2">2×</button>
     <button class="cbtn" data-speed="5">5×</button>
+    <button class="cbtn on" id="btnFollow">跟随定位</button>
+    <button class="cbtn" id="btnFocus">定位面板</button>
     <button class="cbtn" id="btnFault">注入故障</button>
   </div>
   <div class="clock">
@@ -220,8 +245,16 @@
 
   <!-- 地图 -->
   <section class="card" id="mapcard">
-    <div class="ch"><i class="dot"></i>实时航迹与空域<em>高德底图 · 1 Hz</em></div>
+    <div class="ch"><i class="dot"></i>实时航迹与空域<em id="mapMode">跟随中 · 高德底图 · 1 Hz</em></div>
     <div id="map"></div>
+    <div id="geoBar">
+      <span class="fix"><i></i>定位正常</span>
+      <span>目标 <b id="gId">—</b></span>
+      <span>纬度 <b id="gLat">—</b></span>
+      <span>经度 <b id="gLng">—</b></span>
+      <span>精度 <b id="gAcc">—</b></span>
+      <span>星数 <b id="gSat">—</b></span>
+    </div>
     <div class="ovl tl">
       <div class="kpi"><span>在线架次</span><b id="kOnline">0<i class="u">/0</i></b></div>
       <div class="kpi"><span>今日完成</span><b id="kDone">0<i class="u">架次</i></b></div>
@@ -249,6 +282,13 @@
         <div><span>剩余航时</span><b id="tEta">—<i>min</i></b></div>
         <div><span>北斗定位</span><b id="tGnss">—<i>颗</i></b></div>
         <div><span>链路时延</span><b id="tLat">—<i>ms</i></b></div>
+      </div>
+      <div class="subttl">实时定位（北斗 / GNSS）</div>
+      <div class="kv">
+        <div><span>纬度 LAT</span><b id="tLatVal" style="font-size:12.5px;">—</b></div>
+        <div><span>经度 LNG</span><b id="tLngVal" style="font-size:12.5px;">—</b></div>
+        <div><span>定位精度</span><b id="tAcc">—<i>m</i></b></div>
+        <div><span>定位方式</span><b id="tFix" style="font-size:12px;">—</b></div>
       </div>
       <div class="subttl">航段与任务</div>
       <div class="kv">
@@ -278,7 +318,7 @@
 /* =========================================================
    天轨 · 无人机实时监控中心
    数据层：本地 1 Hz 模拟（预留 SSE / WebSocket 契约）
-   真实接入时把 STREAM 段替换为 EventSource(API_BASE + /v1/telemetry/stream)
+   真实接入时把数据层替换为 EventSource(API_BASE + /v1/telemetry/stream)
    ========================================================= */
 var API_BASE = "";               /* 留空 = 本地模拟；填后端地址即切真实数据源 */
 var TICK_MS = 1000;
@@ -328,10 +368,8 @@ var geo = {
 var HUB = { lat: 28.1988, lng: 112.9812, name: "中心起降场" };
 var CAB = { lat: 28.2022, lng: 112.9762, name: "智能接驳柜" };
 
-/* 110 kV 架空线缆走廊 */
 var WIRE = [[28.2185, 112.9720], [28.2110, 112.9768], [28.2035, 112.9810], [28.1960, 112.9852], [28.1885, 112.9895], [28.1810, 112.9938]];
 
-/* 适飞空域（绿）与禁飞区（红，演示为净空保护区） */
 var AIRSPACE = [
   [28.2225, 112.9580], [28.2225, 112.9995], [28.1755, 112.9995], [28.1755, 112.9580]
 ];
@@ -339,7 +377,6 @@ var NOFLY = [
   { name: "净空保护区", poly: [[28.2075, 112.9985], [28.2075, 113.0025], [28.2030, 113.0025], [28.2030, 112.9985]] }
 ];
 
-/* ---------- 航线 ---------- */
 var ROUTES = {
   A: [[28.1988, 112.9812], [28.2032, 112.9856], [28.2080, 112.9900], [28.2132, 112.9942]],
   B: [[28.1988, 112.9812], [28.1940, 112.9782], [28.1888, 112.9818], [28.1838, 112.9856]],
@@ -348,7 +385,6 @@ var ROUTES = {
   E: [[28.1962, 112.9868], [28.1910, 112.9920], [28.1858, 112.9952]]
 };
 
-/* ---------- 机队 ---------- */
 var COLORS = ["#35D0FF", "#7FD8A8", "#F6C56B", "#B9A0FF", "#7FB0FF"];
 
 function makeDrone(i) {
@@ -440,6 +476,7 @@ function initMap() {
     lay.marks[d.id] = L.marker([d.pos.lat, d.pos.lng], { icon: dotIcon(d.color, d.id, d === selected) }).addTo(map);
     lay.marks[d.id].on("click", function () { select(d); });
   });
+  map.on("dragstart", function () { if (follow) setFollow(false); });
   return true;
 }
 
@@ -448,6 +485,68 @@ function redrawMarkers() {
     lay.marks[d.id].setLatLng([d.pos.lat, d.pos.lng]);
     lay.marks[d.id].setIcon(dotIcon(d.color, d.id, d === selected));
   });
+}
+
+/* =========================================================
+   实时定位：精度圈 + 速度矢量 + 地图跟随
+   ========================================================= */
+var follow = true, focusMode = false;
+
+function accuracyOf(d) {              /* 星数 → 定位精度（工程近似） */
+  return clamp(14 - d.gnss * 0.55, 2.5, 8.5);
+}
+
+function setFollow(v) {
+  follow = v;
+  var b = $("#btnFollow");
+  if (b) {
+    b.classList.toggle("on", v);
+    b.textContent = v ? "跟随定位" : "自由查看";
+  }
+  var m = $("#mapMode");
+  if (m) m.textContent = (v ? "跟随中" : "自由查看") + " · 高德底图 · 1 Hz";
+}
+
+function updateGeo() {
+  var d = selected;
+  var acc = accuracyOf(d);
+  $("#gId").textContent = d.id;
+  $("#gLat").textContent = d.pos.lat.toFixed(6);
+  $("#gLng").textContent = d.pos.lng.toFixed(6);
+  $("#gAcc").textContent = "±" + acc.toFixed(1) + " m";
+  $("#gSat").textContent = d.gnss + " 颗";
+  $("#tLatVal").textContent = d.pos.lat.toFixed(6);
+  $("#tLngVal").textContent = d.pos.lng.toFixed(6);
+  $("#tAcc").innerHTML = "±" + acc.toFixed(1) + "<i>m</i>";
+  $("#tFix").textContent = d.gnss >= 12 ? "北斗三号 + GNSS" : d.gnss >= 8 ? "GNSS 单点" : "惯导推算";
+
+  if (!map) return;
+
+  if (!lay.acc) {
+    lay.acc = L.circle([d.pos.lat, d.pos.lng], {
+      radius: acc, color: "#35D0FF", weight: 1,
+      fillColor: "#35D0FF", fillOpacity: .12, dashArray: "3 4"
+    }).addTo(map).bindTooltip("定位精度圈（示例）");
+  } else {
+    lay.acc.setLatLng([d.pos.lat, d.pos.lng]);
+    lay.acc.setRadius(acc);
+  }
+
+  var ahead = geo.move(d.pos, d.hdg, Math.max(d.spd, 1) * 10);
+  var pts = [[d.pos.lat, d.pos.lng], [ahead.lat, ahead.lng]];
+  if (!lay.vec) {
+    lay.vec = L.polyline(pts, { color: "#F6C56B", weight: 2, opacity: .85 }).addTo(map)
+      .bindTooltip("预测 10 s 位置");
+  } else {
+    lay.vec.setLatLngs(pts);
+  }
+
+  if (follow) {
+    var c = map.getCenter();
+    if (geo.dist({ lat: c.lat, lng: c.lng }, d.pos) > 2) {
+      map.panTo([d.pos.lat, d.pos.lng], { animate: true, duration: .8 });
+    }
+  }
 }
 
 /* =========================================================
@@ -719,6 +818,7 @@ function tick() {
   renderTele();
   renderKPI();
   redrawMarkers();
+  updateGeo();
   if (tickCount % 20 === 0) {
     addEvent("info", "SYS", "平台心跳正常，上行时延 <b>" + Math.round(rnd(38, 72)) + " ms</b>，在线 " +
       fleet.length + " 架");
@@ -730,6 +830,7 @@ function select(d) {
   renderFleet();
   renderTele();
   redrawMarkers();
+  updateGeo();
 }
 
 function clock() {
@@ -764,6 +865,25 @@ function init() {
   });
 
   $("#btnFault").addEventListener("click", injectFault);
+
+  $("#btnFollow").addEventListener("click", function () {
+    setFollow(!follow);
+    if (follow) updateGeo();
+    addEvent("info", "SYS", follow ? "地图已切换为<b>跟随定位</b>，视野锁定当前选中机" : "地图已切换为<b>自由查看</b>，可拖动缩放");
+  });
+
+  $("#btnFocus").addEventListener("click", function () {
+    focusMode = !focusMode;
+    document.querySelector(".wrap").classList.toggle("focus", focusMode);
+    this.classList.toggle("on", focusMode);
+    this.textContent = focusMode ? "退出定位面板" : "定位面板";
+    if (map) {
+      setTimeout(function () {
+        map.invalidateSize();
+        map.setView([selected.pos.lat, selected.pos.lng], focusMode ? 16 : 14);
+      }, 60);
+    }
+  });
 
   $("#fleetList").addEventListener("click", function (e) {
     var it = e.target.closest(".fitem");
