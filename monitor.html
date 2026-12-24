@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天轨 · 无人机实时监控中心</title>
+<link rel="stylesheet" href="https://fastly.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+  :root{
+    --bg:#040914; --bg2:#071022; --panel:rgba(11,21,41,.94); --panel2:#0E1B33;
+    --line:rgba(110,165,255,.15); --line2:rgba(110,165,255,.30);
+    --cyan:#35D0FF; --blue:#4A8BE0; --ok:#2ECC8F; --warn:#F0A93B; --bad:#E2564A;
+    --text:#DEE7F6; --muted:#8496B4; --dim:#5A6B88;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:
+      radial-gradient(1200px 700px at 70% -20%, rgba(53,208,255,.10), transparent 62%),
+      radial-gradient(900px 560px at 0% 100%, rgba(74,139,224,.12), transparent 60%),
+      var(--bg);
+    color:var(--text); overflow:hidden;
+    font-family:"Noto Sans SC","Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;
+    font-size:13px; -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace; font-variant-numeric:tabular-nums;}
+
+  /* ---------- 顶栏 ---------- */
+  .hd{
+    height:58px; display:flex; align-items:center; gap:16px; padding:0 20px;
+    border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg, rgba(11,21,41,.95), rgba(4,9,20,.7));
+  }
+  .logo{
+    width:32px; height:32px; border-radius:9px; display:grid; place-items:center; flex:0 0 auto;
+    background:linear-gradient(140deg,#1E4E8F,#0B2A55); border:1px solid rgba(53,208,255,.45);
+  }
+  .logo svg{width:19px; height:19px;}
+  .ttl h1{font-size:16px; font-weight:700; letter-spacing:.6px; line-height:1.2;}
+  .ttl p{font-size:10px; color:var(--dim); letter-spacing:1.4px; margin-top:2px;}
+  .hd .live{
+    display:flex; align-items:center; gap:7px; font-size:11px; color:var(--ok);
+    border:1px solid rgba(46,204,143,.35); background:rgba(46,204,143,.09);
+    padding:4px 10px; border-radius:999px;
+  }
+  .hd .live i{width:6px; height:6px; border-radius:50%; background:var(--ok); box-shadow:0 0 8px var(--ok); animation:blink 1.6s infinite;}
+  @keyframes blink{0%,100%{opacity:1;} 50%{opacity:.25;}}
+  .hd .sp{flex:1;}
+  .ctl{display:flex; align-items:center; gap:8px;}
+  .cbtn{
+    cursor:pointer; font-size:11.5px; color:var(--muted); padding:5px 11px; border-radius:7px;
+    border:1px solid var(--line2); background:rgba(14,27,51,.8); transition:.16s;
+  }
+  .cbtn:hover{color:#fff; border-color:rgba(53,208,255,.45);}
+  .cbtn.on{color:#fff; background:rgba(53,208,255,.16); border-color:rgba(53,208,255,.5);}
+  .clock{text-align:right; line-height:1.25;}
+  .clock b{font-size:15px; letter-spacing:.5px;}
+  .clock span{display:block; font-size:10.5px; color:var(--dim);}
+
+  /* ---------- 主体网格 ---------- */
+  .wrap{
+    height:calc(100vh - 58px); padding:12px; display:grid; gap:12px;
+    grid-template-columns:300px minmax(0,1fr) 348px;
+    grid-template-rows:minmax(0,1fr) 172px;
+    grid-template-areas:"fleet map tele" "events events events";
+  }
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    display:flex; flex-direction:column; min-height:0; overflow:hidden;
+    box-shadow:0 10px 30px rgba(2,7,18,.5);
+  }
+  .ch{
+    display:flex; align-items:center; gap:8px; padding:10px 13px; border-bottom:1px solid var(--line);
+    font-size:12px; font-weight:600; color:#EBF2FF; flex:0 0 auto;
+  }
+  .ch .dot{width:5px; height:5px; border-radius:1px; background:var(--cyan); box-shadow:0 0 8px var(--cyan);}
+  .ch em{font-style:normal; font-size:10px; color:var(--dim); letter-spacing:.8px; margin-left:auto;}
+
+  /* ---------- 机队列表 ---------- */
+  #fleet{grid-area:fleet;}
+  .fleet-list{overflow:auto; padding:8px; display:flex; flex-direction:column; gap:7px;}
+  .fitem{
+    border:1px solid var(--line); border-radius:9px; padding:9px 10px; cursor:pointer;
+    background:rgba(8,17,35,.6); transition:.16s; position:relative; overflow:hidden;
+  }
+  .fitem:hover{border-color:rgba(53,208,255,.35); background:rgba(16,29,58,.7);}
+  .fitem.on{border-color:rgba(53,208,255,.6); background:linear-gradient(90deg, rgba(53,208,255,.13), rgba(8,17,35,.6));}
+  .fitem .r1{display:flex; align-items:center; gap:7px;}
+  .fitem .r1 b{font-size:12.5px; font-weight:600; letter-spacing:.3px;}
+  .fitem .r1 .st{font-size:9.5px; padding:1px 6px; border-radius:4px; margin-left:auto;}
+  .st.ok{color:var(--ok); background:rgba(46,204,143,.12); border:1px solid rgba(46,204,143,.3);}
+  .st.warn{color:var(--warn); background:rgba(240,169,59,.12); border:1px solid rgba(240,169,59,.3);}
+  .st.bad{color:var(--bad); background:rgba(226,86,74,.14); border:1px solid rgba(226,86,74,.35);}
+  .st.idle{color:var(--muted); background:rgba(120,150,200,.10); border:1px solid var(--line2);}
+  .fitem .r2{display:flex; gap:9px; margin-top:6px; font-size:10.5px; color:var(--dim);}
+  .fitem .r2 span b{color:#BFD0E8; font-weight:500;}
+  .bar{height:3px; border-radius:2px; background:rgba(120,150,200,.16); margin-top:7px; overflow:hidden;}
+  .bar i{display:block; height:100%; border-radius:2px; background:linear-gradient(90deg,#2ECC8F,#35D0FF); transition:width .5s;}
+  .bar.low i{background:linear-gradient(90deg,#E2564A,#F0A93B);}
+
+  /* ---------- 地图 ---------- */
+  #mapcard{grid-area:map; position:relative;}
+  #map{flex:1; min-height:0; background:#0A1424;}
+  .leaflet-container{background:#0A1424 !important; font-family:inherit;}
+  #map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.68) contrast(.92) saturate(.62);}
+  .leaflet-control-zoom a{background:#0C1730 !important; color:#DEE7F6 !important; border-color:rgba(120,170,255,.25) !important;}
+  .leaflet-control-attribution{background:rgba(5,11,24,.72) !important; color:#5C6D8A !important; font-size:9px !important;}
+  .leaflet-control-attribution a{color:#8395B3 !important;}
+  .dmk{display:flex; align-items:center; gap:5px; transform:translate(-50%,-50%); white-space:nowrap;}
+  .dmk i{
+    width:9px; height:9px; border-radius:50%; border:2px solid #fff; display:block; flex:0 0 auto;
+    box-shadow:0 0 10px currentColor;
+  }
+  .dmk span{
+    font-size:10px; color:#EAF3FF; background:rgba(6,14,32,.78); border:1px solid rgba(120,170,255,.28);
+    padding:1px 5px; border-radius:4px; letter-spacing:.3px;
+  }
+  .dmk.sel i{width:12px; height:12px; box-shadow:0 0 16px currentColor, 0 0 0 4px rgba(53,208,255,.18);}
+  .dmk.sel span{color:#fff; border-color:rgba(53,208,255,.65);}
+  .node{display:flex; align-items:center; gap:5px; transform:translate(-50%,-50%); font-size:10px; color:#B7C9E2; white-space:nowrap;}
+  .node b{width:8px; height:8px; border-radius:2px; background:#4A8BE0; box-shadow:0 0 8px #4A8BE0; display:block;}
+
+  .ovl{position:absolute; z-index:500; pointer-events:none;}
+  .ovl.tl{top:10px; left:10px; right:10px; display:flex; gap:7px; flex-wrap:nowrap;}
+  .ovl.br{bottom:10px; right:10px; text-align:right; font-size:10px; color:var(--dim);}
+  .kpi{
+    pointer-events:none; background:rgba(6,14,32,.82); border:1px solid var(--line2); border-radius:8px;
+    padding:6px 10px; backdrop-filter:blur(4px); flex:1 1 0; min-width:0;
+  }
+  .kpi span{display:block; font-size:9px; color:var(--dim); letter-spacing:.3px; white-space:nowrap;}
+  .kpi b{font-size:14px; font-weight:600; letter-spacing:.3px; white-space:nowrap;}
+  .kpi b.u{font-size:10px; color:var(--muted); font-weight:400; margin-left:2px;}
+
+  /* ---------- 遥测 ---------- */
+  #tele{grid-area:tele;}
+  .tele-body{overflow:auto; padding:11px 13px; display:flex; flex-direction:column; gap:11px;}
+  .who{display:flex; align-items:center; gap:9px;}
+  .who .id{font-size:15px; font-weight:700; letter-spacing:.5px;}
+  .who .tag{font-size:10px; color:var(--cyan); border:1px solid rgba(53,208,255,.35); padding:1px 7px; border-radius:5px;}
+  .kv{display:grid; grid-template-columns:1fr 1fr; gap:7px;}
+  .kv div{
+    background:rgba(8,17,35,.66); border:1px solid var(--line); border-radius:8px; padding:7px 9px;
+  }
+  .kv span{display:block; font-size:9.5px; color:var(--dim);}
+  .kv b{font-size:14px; font-weight:600; font-family:"JetBrains Mono",monospace;}
+  .kv b i{font-style:normal; font-size:9.5px; color:var(--muted); font-weight:400; margin-left:2px;}
+  .subttl{font-size:10.5px; color:var(--muted); letter-spacing:.5px; display:flex; align-items:center; gap:7px;}
+  .subttl:after{content:""; flex:1; height:1px; background:var(--line);}
+  canvas.spk{width:100%; height:54px; display:block; border-radius:7px; background:rgba(4,10,22,.7); border:1px solid var(--line);}
+  .att{display:flex; flex-direction:column; gap:5px;}
+  .att .line{display:flex; align-items:center; gap:8px; font-size:10.5px; color:var(--muted);}
+  .att .line .g{flex:1; height:3px; border-radius:2px; background:rgba(120,150,200,.16); overflow:hidden;}
+  .att .line .g i{display:block; height:100%; background:linear-gradient(90deg,#4A8BE0,#35D0FF);}
+  .att .line .g.w i{background:linear-gradient(90deg,#F0A93B,#E2564A);}
+  .att .line b{width:44px; text-align:right; font-family:"JetBrains Mono",monospace; color:#C6D6EE; font-weight:500;}
+  .att .line em{width:26px; font-style:normal; color:var(--dim);}
+
+  /* ---------- 事件流 ---------- */
+  #events{grid-area:events;}
+  .ev-body{overflow:auto; padding:6px 13px 10px; display:flex; flex-direction:column; gap:0;}
+  .ev{display:grid; grid-template-columns:64px 52px 92px 1fr; gap:9px; align-items:baseline;
+      padding:5px 0; border-bottom:1px dashed rgba(120,170,255,.10); font-size:11.5px;}
+  .ev:last-child{border-bottom:none;}
+  .ev .t{font-family:"JetBrains Mono",monospace; font-size:10px; color:var(--dim);}
+  .ev .lv{font-size:9.5px; padding:1px 0; text-align:center; border-radius:3px; letter-spacing:.4px;}
+  .ev .lv.info{color:#7FB9D6; background:rgba(53,208,255,.08);}
+  .ev .lv.warn{color:var(--warn); background:rgba(240,169,59,.12);}
+  .ev .lv.bad{color:var(--bad); background:rgba(226,86,74,.14);}
+  .ev .lv.ok{color:var(--ok); background:rgba(46,204,143,.10);}
+  .ev .src{font-family:"JetBrains Mono",monospace; font-size:10px; color:var(--cyan); opacity:.85;}
+  .ev .m{color:#B9C7DE; line-height:1.5;}
+  .ev .m b{color:#fff; font-weight:600;}
+
+  .ft{grid-column:1/-1; display:none;}
+  @media (max-width:1280px){
+    body{overflow:auto;}
+    .wrap{height:auto; grid-template-columns:1fr; grid-template-rows:auto;
+      grid-template-areas:"map" "fleet" "tele" "events";}
+    #map{height:56vh;}
+    #fleet .fleet-list{max-height:none;}
+    #events .ev-body{max-height:220px;}
+  }
+</style>
+</head>
+<body>
+<!-- ================= 顶栏 ================= -->
+<header class="hd">
+  <div class="logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#7FE4FF" stroke-width="1.7" stroke-linecap="round">
+      <path d="M3 17c4-1 5-9 9-9s5 8 9 9"/><circle cx="12" cy="4.6" r="1.5"/><path d="M8.5 20.5h7"/>
+    </svg>
+  </div>
+  <div class="ttl">
+    <h1>天轨 · 无人机实时监控中心</h1>
+    <p>LIVE FLIGHT MONITOR</p>
+  </div>
+  <div class="live"><i></i><span id="liveState">数据流连接中</span></div>
+  <div class="sp"></div>
+  <div class="ctl">
+    <button class="cbtn" id="btnPause">暂停</button>
+    <button class="cbtn on" data-speed="1">1×</button>
+    <button class="cbtn" data-speed="2">2×</button>
+    <button class="cbtn" data-speed="5">5×</button>
+    <button class="cbtn" id="btnFault">注入故障</button>
+  </div>
+  <div class="clock">
+    <b class="mono" id="clock">--:--:--</b>
+    <span id="date">—</span>
+  </div>
+</header>
+
+<!-- ================= 主体 ================= -->
+<div class="wrap">
+  <!-- 机队 -->
+  <section class="card" id="fleet">
+    <div class="ch"><i class="dot"></i>机队状态<em id="fleetCount">0 架</em></div>
+    <div class="fleet-list" id="fleetList"></div>
+  </section>
+
+  <!-- 地图 -->
+  <section class="card" id="mapcard">
+    <div class="ch"><i class="dot"></i>实时航迹与空域<em>高德底图 · 1 Hz</em></div>
+    <div id="map"></div>
+    <div class="ovl tl">
+      <div class="kpi"><span>在线架次</span><b id="kOnline">0<i class="u">/0</i></b></div>
+      <div class="kpi"><span>今日完成</span><b id="kDone">0<i class="u">架次</i></b></div>
+      <div class="kpi"><span>平均真高</span><b id="kAlt">0<i class="u">m</i></b></div>
+      <div class="kpi"><span>告警</span><b id="kAlert" style="color:#F0A93B">0</b></div>
+    </div>
+    <div class="ovl br">底图 © 高德 · 航线与点位为演示数据，不作为实际飞行依据</div>
+  </section>
+
+  <!-- 遥测 -->
+  <section class="card" id="tele">
+    <div class="ch"><i class="dot"></i>单机遥测 <em id="teleId">—</em></div>
+    <div class="tele-body">
+      <div class="who">
+        <span class="id" id="tId">—</span>
+        <span class="tag" id="tType">—</span>
+        <span class="st ok" id="tState" style="margin-left:auto;">—</span>
+      </div>
+      <div class="kv">
+        <div><span>真高 AGL</span><b id="tAlt">—<i>m</i></b></div>
+        <div><span>地速 GS</span><b id="tSpd">—<i>m/s</i></b></div>
+        <div><span>航向 HDG</span><b id="tHdg">—<i>°</i></b></div>
+        <div><span>垂直速度 VS</span><b id="tVs">—<i>m/s</i></b></div>
+        <div><span>电量</span><b id="tBatt">—<i>%</i></b></div>
+        <div><span>剩余航时</span><b id="tEta">—<i>min</i></b></div>
+        <div><span>北斗定位</span><b id="tGnss">—<i>颗</i></b></div>
+        <div><span>链路时延</span><b id="tLat">—<i>ms</i></b></div>
+      </div>
+      <div class="subttl">航段与任务</div>
+      <div class="kv">
+        <div style="grid-column:1/-1;"><span>当前航段</span><b id="tSeg" style="font-size:12.5px;">—</b></div>
+        <div style="grid-column:1/-1;"><span>载荷 / 任务进度</span><b id="tLoad" style="font-size:12.5px;">—</b></div>
+      </div>
+      <div class="subttl">高度趋势（近 60 s）</div>
+      <canvas class="spk" id="spkAlt" height="54"></canvas>
+      <div class="subttl">健康度</div>
+      <div class="att">
+        <div class="line"><em>动力</em><div class="g"><i id="gPow" style="width:100%"></i></div><b id="vPow">100</b></div>
+        <div class="line"><em>链路</em><div class="g"><i id="gLink" style="width:100%"></i></div><b id="vLink">100</b></div>
+        <div class="line"><em>GNSS</em><div class="g"><i id="gGnss" style="width:100%"></i></div><b id="vGnss">100</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 事件流 -->
+  <section class="card" id="events">
+    <div class="ch"><i class="dot"></i>事件与告警流<em id="evCount">0 条</em></div>
+    <div class="ev-body" id="evBody"></div>
+  </section>
+</div>
+
+<script src="https://fastly.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* =========================================================
+   天轨 · 无人机实时监控中心
+   数据层：本地 1 Hz 模拟（预留 SSE / WebSocket 契约）
+   真实接入时把 STREAM 段替换为 EventSource(API_BASE + /v1/telemetry/stream)
+   ========================================================= */
+var API_BASE = "";               /* 留空 = 本地模拟；填后端地址即切真实数据源 */
+var TICK_MS = 1000;
+
+function $(s, r) { return (r || document).querySelector(s); }
+function pad(n) { return n < 10 ? "0" + n : "" + n; }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function nowStr() {
+  var d = new Date();
+  return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+}
+function rnd(a, b) { return a + Math.random() * (b - a); }
+
+/* ---------- 地理工具（小范围平面近似） ---------- */
+var geo = {
+  xy: function (a, b) {
+    var mlat = 111320, mlng = 111320 * Math.cos(a.lat * Math.PI / 180);
+    return { x: (b.lng - a.lng) * mlng, y: (b.lat - a.lat) * mlat };
+  },
+  dist: function (a, b) {
+    var p = geo.xy(a, b);
+    return Math.sqrt(p.x * p.x + p.y * p.y);
+  },
+  bearing: function (a, b) {
+    var p = geo.xy(a, b);
+    var deg = Math.atan2(p.x, p.y) * 180 / Math.PI;
+    return (deg + 360) % 360;
+  },
+  move: function (a, brg, m) {
+    var rad = brg * Math.PI / 180;
+    var dlat = (m * Math.cos(rad)) / 111320;
+    var dlng = (m * Math.sin(rad)) / (111320 * Math.cos(a.lat * Math.PI / 180));
+    return { lat: a.lat + dlat, lng: a.lng + dlng };
+  },
+  segDist: function (p, s, e) {          /* 点到线段距离（米） */
+    var mlat = 111320, mlng = 111320 * Math.cos(p.lat * Math.PI / 180);
+    var ax = (s[1] - p.lng) * mlng, ay = (s[0] - p.lat) * mlat;
+    var bx = (e[1] - p.lng) * mlng, by = (e[0] - p.lat) * mlat;
+    var vx = bx - ax, vy = by - ay, L = vx * vx + vy * vy;
+    var t = L ? Math.max(0, Math.min(1, -(ax * vx + ay * vy) / L)) : 0;
+    var cx = ax + t * vx, cy = ay + t * vy;
+    return Math.sqrt(cx * cx + cy * cy);
+  }
+};
+
+/* ---------- 静态地理要素（长沙，演示数据，GCJ-02 近似） ---------- */
+var HUB = { lat: 28.1988, lng: 112.9812, name: "中心起降场" };
+var CAB = { lat: 28.2022, lng: 112.9762, name: "智能接驳柜" };
+
+/* 110 kV 架空线缆走廊 */
+var WIRE = [[28.2185, 112.9720], [28.2110, 112.9768], [28.2035, 112.9810], [28.1960, 112.9852], [28.1885, 112.9895], [28.1810, 112.9938]];
+
+/* 适飞空域（绿）与禁飞区（红，演示为净空保护区） */
+var AIRSPACE = [
+  [28.2225, 112.9580], [28.2225, 112.9995], [28.1755, 112.9995], [28.1755, 112.9580]
+];
+var NOFLY = [
+  { name: "净空保护区", poly: [[28.2075, 112.9985], [28.2075, 113.0025], [28.2030, 113.0025], [28.2030, 112.9985]] }
+];
+
+/* ---------- 航线 ---------- */
+var ROUTES = {
+  A: [[28.1988, 112.9812], [28.2032, 112.9856], [28.2080, 112.9900], [28.2132, 112.9942]],
+  B: [[28.1988, 112.9812], [28.1940, 112.9782], [28.1888, 112.9818], [28.1838, 112.9856]],
+  C: [[28.2022, 112.9762], [28.2072, 112.9706], [28.2122, 112.9652], [28.2172, 112.9600]],
+  D: [[28.1988, 112.9812], [28.2044, 112.9740], [28.2098, 112.9684]],
+  E: [[28.1962, 112.9868], [28.1910, 112.9920], [28.1858, 112.9952]]
+};
+
+/* ---------- 机队 ---------- */
+var COLORS = ["#35D0FF", "#7FD8A8", "#F6C56B", "#B9A0FF", "#7FB0FF"];
+
+function makeDrone(i) {
+  var keys = ["A", "B", "C", "D", "E"];
+  var rk = keys[i % keys.length];
+  var route = ROUTES[rk].map(function (p) { return { lat: p[0], lng: p[1] }; });
+  return {
+    id: "TG-" + pad(i + 1),
+    route: route,
+    routeName: rk,
+    dir: i % 2 ? -1 : 1,
+    leg: 0,
+    prog: Math.random() * 0.7,
+    pos: { lat: route[0].lat, lng: route[0].lng },
+    alt: 62 + i * 13,
+    altTarget: 78 + (i % 3) * 12,
+    spd: 11 + (i % 3),
+    vs: 0,
+    hdg: 0,
+    batt: 96 - i * 7,
+    gnss: 14 + (i % 5),
+    link: 96 - i * 3,
+    lat_ms: 42 + i * 9,
+    power: 100,
+    type: i % 4 === 3 ? "中型" : i % 3 === 0 ? "轻型" : "小型",
+    load: (1.8 + i * 0.9).toFixed(1) + " kg",
+    seg: "巡航航段",
+    state: "巡航",
+    task: 20 + i * 12,
+    color: COLORS[i % COLORS.length],
+    track: [],
+    hist: (function () {
+      var base = 62 + i * 13, arr = [];
+      for (var k = 0; k < 60; k++) arr.push(clamp(base + Math.sin(k / 7 + i) * 6 + rnd(-1.2, 1.2), 20, 118));
+      return arr;
+    })(),
+    ticks: 0
+  };
+}
+
+var fleet = [0, 1, 2, 3, 4].map(makeDrone);
+var selected = fleet[0];
+var paused = false, speed = 1, tickCount = 0;
+var alerts = 0, doneToday = 47;
+
+/* =========================================================
+   地图
+   ========================================================= */
+var map = null, lay = { trails: {}, marks: {} }, tileLayer = null, satOn = false;
+
+function dotIcon(color, label, sel) {
+  return L.divIcon({
+    className: "",
+    iconSize: [0, 0],
+    html: '<div class="dmk' + (sel ? " sel" : "") + '" style="color:' + color + '">' +
+          '<i style="background:' + color + '"></i><span>' + label + '</span></div>'
+  });
+}
+
+function initMap() {
+  if (!window.L) return false;
+  map = L.map("map", { zoomControl: true, attributionControl: true }).setView([28.2010, 112.9808], 14);
+  tileLayer = L.tileLayer(
+    "https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}",
+    { subdomains: "1234", maxZoom: 18 }
+  ).addTo(map);
+
+  L.polygon(AIRSPACE, { color: "#2ECC8F", weight: 1, dashArray: "5 6", fillColor: "#2ECC8F", fillOpacity: .04 })
+    .addTo(map).bindTooltip("适飞空域（演示范围）");
+  NOFLY.forEach(function (z) {
+    L.polygon(z.poly, { color: "#E2564A", weight: 1.4, fillColor: "#E2564A", fillOpacity: .16 })
+      .addTo(map).bindTooltip(z.name + "：禁止进入");
+  });
+  L.polyline(WIRE, { color: "#E2564A", weight: 2.6, dashArray: "8 6", opacity: .92 })
+    .addTo(map).bindTooltip("110 kV 架空线缆走廊：两侧 25 m 为机载复核带");
+
+  L.marker([HUB.lat, HUB.lng], {
+    icon: L.divIcon({ className: "", iconSize: [0, 0], html: '<div class="node"><b></b>' + HUB.name + '</div>' })
+  }).addTo(map);
+  L.marker([CAB.lat, CAB.lng], {
+    icon: L.divIcon({ className: "", iconSize: [0, 0], html: '<div class="node"><b></b>' + CAB.name + '</div>' })
+  }).addTo(map);
+
+  fleet.forEach(function (d) {
+    var pts = d.route.map(function (p) { return [p.lat, p.lng]; });
+    lay.trails[d.id] = L.polyline(pts, {
+      color: d.color, weight: 1.2, opacity: .22, dashArray: "3 5"
+    }).addTo(map);
+    lay.marks[d.id] = L.marker([d.pos.lat, d.pos.lng], { icon: dotIcon(d.color, d.id, d === selected) }).addTo(map);
+    lay.marks[d.id].on("click", function () { select(d); });
+  });
+  return true;
+}
+
+function redrawMarkers() {
+  fleet.forEach(function (d) {
+    lay.marks[d.id].setLatLng([d.pos.lat, d.pos.lng]);
+    lay.marks[d.id].setIcon(dotIcon(d.color, d.id, d === selected));
+  });
+}
+
+/* =========================================================
+   飞行推进
+   ========================================================= */
+function stepDrone(d, dtSec) {
+  d.ticks++;
+  var jitter = d.state === "故障返航" ? 0.7 : 1;
+  var spd = d.spd * jitter;
+  var p0 = d.route[d.leg], p1 = d.route[d.leg + d.dir];
+
+  if (!p1) {
+    d.dir *= -1;
+    p1 = d.route[d.leg + d.dir];
+    d.task = clamp(d.task + 18, 0, 100);
+  }
+  var legLen = Math.max(1, geo.dist(p0, p1));
+  d.prog += (spd * dtSec) / legLen;
+  if (d.prog >= 1) {
+    d.prog = 0;
+    d.leg += d.dir;
+    if (d.leg <= 0 || d.leg >= d.route.length - 1) {
+      d.dir *= -1;
+      doneToday++;
+      if (Math.random() > 0.55) {
+        addEvent("ok", d.id, "完成一个往返架次，累计 <b>" + doneToday + "</b> 架次");
+      }
+      d.task = clamp(d.task + 22, 0, 100);
+      if (d.task >= 100) { d.task = 5; d.batt = clamp(d.batt - 6, 8, 100); }
+    }
+    p0 = d.route[d.leg];
+    p1 = d.route[d.leg + d.dir];
+  }
+
+  var a = p0, b = p1;
+  var lat = a.lat + (b.lat - a.lat) * d.prog;
+  var lng = a.lng + (b.lng - a.lng) * d.prog;
+  var next = { lat: lat, lng: lng };
+  var newHdg = geo.bearing(d.pos, next);
+  if (geo.dist(d.pos, next) > 0.5) d.hdg = newHdg;
+  d.pos = next;
+
+  var dAlt = d.altTarget - d.alt;
+  d.vs = clamp(dAlt * 0.18 + rnd(-0.22, 0.22), -2.4, 2.4);
+  if (d.state === "开伞迫降") d.vs = -3.6;
+  d.alt = clamp(d.alt + d.vs * dtSec, 6, 145);
+
+  d.batt = clamp(d.batt - 0.012 * dtSec, 3, 100);
+  d.link = clamp(d.link + rnd(-2.2, 2.0), 42, 100);
+  d.gnss = Math.round(clamp(d.gnss + rnd(-0.5, 0.5), 9, 21));
+  d.lat_ms = Math.round(clamp(d.lat_ms + rnd(-6, 6), 28, 220));
+  d.power = clamp(d.power + rnd(-1.1, 1.0), 55, 100);
+  d.task = clamp(d.task + 0.05 * dtSec, 0, 100);
+
+  d.hist.push(d.alt);
+  if (d.hist.length > 60) d.hist.shift();
+
+  judge(d);
+}
+
+function judge(d) {
+  var wireD = Infinity;
+  for (var i = 0; i < WIRE.length - 1; i++) wireD = Math.min(wireD, geo.segDist(d.pos, WIRE[i], WIRE[i + 1]));
+  d.wireDist = wireD;
+
+  var inNoFly = NOFLY.some(function (z) {
+    var p = z.poly;
+    return d.pos.lat < p[0][0] && d.pos.lat > p[2][0] && d.pos.lng > p[0][1] && d.pos.lng < p[1][1];
+  });
+  if (inNoFly && !d._noFlyLogged) {
+    d._noFlyLogged = true;
+    alerts++;
+    addEvent("bad", d.id, "侵入禁飞区「净空保护区」，已触发改航指令（R-08）");
+  }
+  if (!inNoFly) d._noFlyLogged = false;
+
+  if (wireD < 25 && !d._wireLogged) {
+    d._wireLogged = true;
+    addEvent("warn", d.id, "距线缆走廊 <b>" + wireD.toFixed(0) + " m</b>，进入机载复核带，降速至 5 m/s（R-04）");
+  }
+  if (wireD > 45) d._wireLogged = false;
+
+  if (d.alt > 120 && !d._altLogged) {
+    d._altLogged = true;
+    alerts++;
+    addEvent("bad", d.id, "真高 <b>" + d.alt.toFixed(0) + " m</b> 越过 120 m 上限，已下发降高指令（R-01）");
+    d.altTarget = 96;
+  }
+  if (d.alt < 118) d._altLogged = false;
+
+  if (d.batt < 25 && !d._battLogged) {
+    d._battLogged = true;
+    addEvent("warn", d.id, "电量 <b>" + d.batt.toFixed(0) + "%</b>，低于返航阈值 25%，已排队返航");
+  }
+  if (d.batt > 40) d._battLogged = false;
+
+  if (Math.random() < 0.012) {
+    d.link = clamp(d.link - 22, 44, 100);
+    addEvent("warn", d.id, "C2 链路抖动，丢包 <b>" + (1 - d.link / 100).toFixed(2) + "</b>，已切换备份频段");
+  }
+  if (Math.random() < 0.008) {
+    addEvent("info", d.id, "突风 <b>" + (6.5 + Math.random() * 2).toFixed(1) + " m/s</b>，姿态补偿生效，航迹偏移 <b>&lt;1.5 m</b>");
+  }
+
+  if (d.state === "故障返航") {
+    if (d.alt < 24 && d.faultType === "power") {
+      d.state = "开伞迫降";
+      d.altTarget = 8;
+      addEvent("bad", d.id, "真高低于 24 m 且动力未恢复，<b>电动脉冲开伞</b>，按风场漂移受控下降（R-09）");
+    } else if (d.alt < 15) {
+      d.state = "已落地";
+      d.spd = 0;
+      addEvent("ok", d.id, "已落地于备降点，位置与状态经<b>北斗短报文</b>回传，值守人员已到位");
+    }
+  } else if (d.batt < 25) {
+    d.state = "返航中";
+  }
+}
+
+/* =========================================================
+   故障注入
+   ========================================================= */
+var FAULTS = ["power", "link", "gnss", "wind"];
+function injectFault() {
+  var d = selected;
+  var f = FAULTS[Math.floor(Math.random() * FAULTS.length)];
+  var name = { power: "单侧动力下降", link: "C2 链路中断", gnss: "北斗置信度降级", wind: "突风超限" }[f];
+  d.faultType = f;
+  d.state = "故障返航";
+  d.altTarget = 18;
+  if (f === "power") d.power = clamp(d.power - 45, 30, 100);
+  if (f === "link") d.link = 40;
+  if (f === "gnss") d.gnss = 7;
+  alerts++;
+  addEvent("bad", d.id, "注入故障：<b>" + name + "</b>，健康度事件上报，进入故障处置链");
+  setTimeout(function () { addEvent("info", d.id, "平台告警已生成，置信度 <b>0.96</b>，建议动作：改航至最近备降点"); }, 600);
+  setTimeout(function () { addEvent("warn", d.id, "落点重算：比对 10 m 栅格无人区图层，选定备降点，排除线缆正下方带状区域"); }, 1400);
+  setTimeout(function () { addEvent("ok", d.id, "北斗定位 1 Hz 持续回传，同步推送交管值班与属地值守"); }, 2200);
+}
+
+/* =========================================================
+   渲染
+   ========================================================= */
+function stateCls(s) {
+  if (s === "巡航") return "ok";
+  if (s === "返航中") return "warn";
+  if (s === "故障返航" || s === "开伞迫降") return "bad";
+  if (s === "已落地") return "idle";
+  return "ok";
+}
+
+function renderFleet() {
+  var box = $("#fleetList");
+  box.innerHTML = fleet.map(function (d) {
+    var low = d.batt < 30;
+    return '<div class="fitem' + (d === selected ? " on" : "") + '" data-id="' + d.id + '">' +
+      '<div class="r1"><b class="mono" style="color:' + d.color + '">' + d.id + '</b>' +
+      '<span style="font-size:10px;color:#6C7E9C">' + d.type + '</span>' +
+      '<span class="st ' + stateCls(d.state) + '">' + d.state + '</span></div>' +
+      '<div class="r2"><span>真高 <b>' + d.alt.toFixed(0) + ' m</b></span>' +
+      '<span>速度 <b>' + (d.spd * (d.state === "故障返航" ? .7 : 1)).toFixed(0) + ' m/s</b></span>' +
+      '<span>电量 <b>' + d.batt.toFixed(0) + '%</b></span></div>' +
+      '<div class="bar' + (low ? " low" : "") + '"><i style="width:' + d.batt.toFixed(0) + '%"></i></div>' +
+      '</div>';
+  }).join("");
+  $("#fleetCount").textContent = fleet.length + " 架 · " + fleet.filter(function (d) { return d.state !== "已落地"; }).length + " 在飞";
+}
+
+function renderTele() {
+  var d = selected;
+  $("#teleId").textContent = d.state;
+  $("#tId").textContent = d.id;
+  $("#tId").style.color = d.color;
+  $("#tType").textContent = d.type + "机";
+  var st = $("#tState");
+  st.className = "st " + stateCls(d.state);
+  st.textContent = d.state;
+
+  $("#tAlt").innerHTML = d.alt.toFixed(0) + '<i>m</i>';
+  $("#tSpd").innerHTML = (d.state === "已落地" ? 0 : d.spd).toFixed(1) + '<i>m/s</i>';
+  $("#tHdg").innerHTML = d.hdg.toFixed(0) + '<i>°</i>';
+  $("#tVs").innerHTML = (d.vs > 0 ? "+" : "") + d.vs.toFixed(1) + '<i>m/s</i>';
+  $("#tBatt").innerHTML = d.batt.toFixed(0) + '<i>%</i>';
+  $("#tEta").innerHTML = Math.max(0, Math.round(d.batt * 0.62)) + '<i>min</i>';
+  $("#tGnss").innerHTML = d.gnss + '<i>颗</i>';
+  $("#tLat").innerHTML = d.lat_ms + '<i>ms</i>';
+
+  $("#tSeg").textContent = d.routeName + " 线 · " + d.seg + " · 距线缆 " + (d.wireDist ? d.wireDist.toFixed(0) : "—") + " m";
+  $("#tLoad").textContent = d.load + " · 任务进度 " + d.task.toFixed(0) + "%";
+
+  setBar("#gPow", "#vPow", d.power);
+  setBar("#gLink", "#vLink", d.link);
+  setBar("#gGnss", "#vGnss", d.gnss / 21 * 100);
+
+  drawSpark(d.hist);
+}
+
+function setBar(sel, valSel, v) {
+  v = clamp(v, 0, 100);
+  var g = $(sel);
+  g.style.width = v.toFixed(0) + "%";
+  g.parentNode.classList.toggle("w", v < 60);
+  $(valSel).textContent = v.toFixed(0);
+}
+
+function drawSpark(data) {
+  var cv = $("#spkAlt");
+  var w = cv.clientWidth || 300, h = 54;
+  if (cv.width !== Math.round(w * 2)) { cv.width = Math.round(w * 2); cv.height = h * 2; }
+  var ctx = cv.getContext("2d");
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  if (!data.length) return;
+  var min = Math.min.apply(null, data), max = Math.max.apply(null, data);
+  if (max - min < 8) { var mid = (max + min) / 2; min = mid - 4; max = mid + 4; }
+
+  var y120 = h - ((120 - min) / (max - min)) * (h - 8) - 4;
+  if (y120 > 4 && y120 < h - 4) {
+    ctx.strokeStyle = "rgba(226,86,74,.45)";
+    ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(0, y120); ctx.lineTo(w, y120); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  ctx.beginPath();
+  data.forEach(function (v, i) {
+    var x = (i / Math.max(1, data.length - 1)) * (w - 4) + 2;
+    var y = h - ((v - min) / (max - min)) * (h - 10) - 5;
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  });
+  ctx.strokeStyle = "#35D0FF"; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.lineTo(w - 2, h); ctx.lineTo(2, h); ctx.closePath();
+  var grd = ctx.createLinearGradient(0, 0, 0, h);
+  grd.addColorStop(0, "rgba(53,208,255,.28)");
+  grd.addColorStop(1, "rgba(53,208,255,0)");
+  ctx.fillStyle = grd; ctx.fill();
+}
+
+function renderKPI() {
+  $("#kOnline").innerHTML = fleet.filter(function (d) { return d.state !== "已落地"; }).length +
+    '<i class="u">/' + fleet.length + '</i>';
+  $("#kDone").innerHTML = doneToday + '<i class="u">架次</i>';
+  var avgAlt = fleet.reduce(function (s, d) { return s + d.alt; }, 0) / fleet.length;
+  $("#kAlt").innerHTML = avgAlt.toFixed(0) + '<i class="u">m</i>';
+  $("#kAlert").textContent = alerts;
+}
+
+/* ---------- 事件流 ---------- */
+function addEvent(level, src, msg) {
+  var box = $("#evBody");
+  var el = document.createElement("div");
+  el.className = "ev";
+  var lvText = { info: "信息", warn: "警告", bad: "告警", ok: "完成" }[level] || "信息";
+  el.innerHTML = '<div class="t">' + nowStr() + '</div>' +
+    '<div class="lv ' + level + '">' + lvText + '</div>' +
+    '<div class="src">' + src + '</div>' +
+    '<div class="m">' + msg + '</div>';
+  box.insertBefore(el, box.firstChild);
+  while (box.children.length > 60) box.removeChild(box.lastChild);
+  $("#evCount").textContent = box.children.length + " 条";
+}
+
+/* ---------- 主循环 ---------- */
+function tick() {
+  if (paused) return;
+  tickCount++;
+  var dt = speed;
+  fleet.forEach(function (d) { stepDrone(d, dt); });
+  renderFleet();
+  renderTele();
+  renderKPI();
+  redrawMarkers();
+  if (tickCount % 20 === 0) {
+    addEvent("info", "SYS", "平台心跳正常，上行时延 <b>" + Math.round(rnd(38, 72)) + " ms</b>，在线 " +
+      fleet.length + " 架");
+  }
+}
+
+function select(d) {
+  selected = d;
+  renderFleet();
+  renderTele();
+  redrawMarkers();
+}
+
+function clock() {
+  var now = new Date();
+  $("#clock").textContent = pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds());
+  var w = ["日", "一", "二", "三", "四", "五", "六"][now.getDay()];
+  $("#date").textContent = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + " 周" + w;
+}
+
+function init() {
+  var ok = initMap();
+  if (!ok) {
+    document.getElementById("map").innerHTML =
+      '<div style="padding:20px;color:#E2564A;font-size:12px;">底图库未能加载，请检查网络后刷新页面。' +
+      '飞行数据与告警仍在按 1 Hz 正常推进。</div>';
+  }
+
+  $("#btnPause").addEventListener("click", function () {
+    paused = !paused;
+    this.textContent = paused ? "继续" : "暂停";
+    this.classList.toggle("on", paused);
+    $("#liveState").textContent = paused ? "数据流已暂停" : "数据流正常";
+  });
+
+  document.querySelectorAll("[data-speed]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.querySelectorAll("[data-speed]").forEach(function (x) { x.classList.remove("on"); });
+      b.classList.add("on");
+      speed = parseInt(b.dataset.speed, 10);
+      addEvent("info", "SYS", "监控倍速切换为 <b>" + speed + "×</b>（仅影响演示推进速度）");
+    });
+  });
+
+  $("#btnFault").addEventListener("click", injectFault);
+
+  $("#fleetList").addEventListener("click", function (e) {
+    var it = e.target.closest(".fitem");
+    if (!it) return;
+    var d = fleet.filter(function (x) { return x.id === it.dataset.id; })[0];
+    if (d) select(d);
+  });
+
+  clock();
+  setInterval(clock, 1000);
+  renderFleet();
+  renderTele();
+  renderKPI();
+  $("#liveState").textContent = "数据流正常 · 1 Hz";
+
+  addEvent("ok", "SYS", "监控中心启动，接入机队 <b>" + fleet.length + "</b> 架，数据源：本地模拟 1 Hz");
+  addEvent("info", "SYS", "空域图层加载：适飞区 1、禁飞区 " + NOFLY.length + "、线缆走廊 1 段");
+  fleet.forEach(function (d) {
+    addEvent("info", d.id, "起飞 " + d.routeName + " 线，载荷 " + d.load + "，计划真高 " + d.altTarget + " m");
+  });
+
+  setInterval(tick, TICK_MS);
+  tick();
+  window.addEventListener("resize", function () { if (map) map.invalidateSize(); });
+}
+
+init();
+</script>
+</body>
+</html>
