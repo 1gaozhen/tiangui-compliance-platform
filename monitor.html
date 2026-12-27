@@ -66,7 +66,7 @@
   .wrap{
     height:calc(100vh - 60px); min-height:660px; padding:12px; display:grid; gap:12px;
     grid-template-columns:300px minmax(0,1fr) 348px;
-    grid-template-rows:minmax(440px,1fr) 176px;
+    grid-template-rows:minmax(420px,1fr) minmax(200px,24vh);
     grid-template-areas:"fleet map tele" "events events events";
   }
   .card{
@@ -112,17 +112,31 @@
   .leaflet-control-zoom a{background:#0C1730 !important; color:#DEE7F6 !important; border-color:rgba(120,170,255,.25) !important;}
   .leaflet-control-attribution{background:rgba(5,11,24,.72) !important; color:#5C6D8A !important; font-size:9px !important;}
   .leaflet-control-attribution a{color:#8395B3 !important;}
-  .dmk{display:flex; align-items:center; gap:5px; transform:translate(-50%,-50%); white-space:nowrap;}
-  .dmk i{
-    width:9px; height:9px; border-radius:50%; border:2px solid #fff; display:block; flex:0 0 auto;
-    box-shadow:0 0 10px currentColor;
+  /* 机位标记：外环 = 电量环，内点 = 飞行状态色，右侧 = 编号/真高/电量 */
+  .dmk{display:flex; align-items:center; gap:6px; transform:translate(-50%,-50%); white-space:nowrap;}
+  .dmk .ring{
+    width:26px; height:26px; border-radius:50%; flex:0 0 auto; position:relative;
+    background:conic-gradient(var(--c) calc(var(--p) * 1%), rgba(120,150,200,.18) 0);
+    box-shadow:0 0 10px rgba(2,7,18,.65);
   }
-  .dmk span{
-    font-size:10px; color:#EAF3FF; background:rgba(6,14,32,.78); border:1px solid rgba(120,170,255,.28);
-    padding:1px 5px; border-radius:4px; letter-spacing:.3px;
+  .dmk .ring:before{
+    content:""; position:absolute; inset:3px; border-radius:50%;
+    background:#081426; border:1px solid rgba(120,170,255,.25);
   }
-  .dmk.sel i{width:12px; height:12px; box-shadow:0 0 16px currentColor, 0 0 0 4px rgba(53,208,255,.18);}
-  .dmk.sel span{color:#fff; border-color:rgba(53,208,255,.65);}
+  .dmk .ring i{
+    position:absolute; left:50%; top:50%; width:9px; height:9px; margin:-4.5px 0 0 -4.5px;
+    border-radius:50%; border:1.5px solid rgba(255,255,255,.88); display:block;
+  }
+  .dmk .lb{display:flex; flex-direction:column; gap:2px; line-height:1.1;}
+  .dmk .lb b{
+    font-family:"JetBrains Mono",monospace; font-size:9.5px; font-weight:600; color:#EAF3FF;
+    background:rgba(6,14,32,.82); border:1px solid rgba(120,170,255,.28);
+    padding:1px 4px; border-radius:3px; letter-spacing:.2px;
+  }
+  .dmk .lb span{font-size:8.5px; color:#9FB2CE; letter-spacing:.2px;}
+  .dmk.sel .ring{box-shadow:0 0 0 3px rgba(53,208,255,.15), 0 0 16px rgba(53,208,255,.45);}
+  .dmk.sel .lb b{color:#fff; border-color:rgba(53,208,255,.65);}
+  .dmk.sel .lb span{color:#DCE9F9;}
   .node{display:flex; align-items:center; gap:5px; transform:translate(-50%,-50%); font-size:10px; color:#B7C9E2; white-space:nowrap;}
   .node b{width:8px; height:8px; border-radius:2px; background:#4A8BE0; box-shadow:0 0 8px #4A8BE0; display:block;}
 
@@ -204,6 +218,27 @@
   .ev .m{color:#B9C7DE; line-height:1.5;}
   .ev .m b{color:#fff; font-weight:600;}
 
+  /* ---------- 底栏页签 ---------- */
+  .ch .tabs{display:flex; gap:5px; flex-wrap:wrap;}
+  .ch .tab{
+    font:inherit; font-size:11px; cursor:pointer; color:var(--dim);
+    background:transparent; border:1px solid transparent; border-radius:6px; padding:2px 9px;
+    transition:.15s;
+  }
+  .ch .tab:hover{color:#C6D6EE;}
+  .ch .tab.on{color:#fff; background:rgba(53,208,255,.14); border-color:rgba(53,208,255,.4);}
+
+  /* ---------- 数据可视化 ---------- */
+  .viz-body{flex:1 1 auto; min-height:0; padding:8px 10px 9px; overflow:hidden;}
+  .vgrid{height:100%; display:flex; gap:8px; overflow-x:auto; overflow-y:hidden;}
+  .vcell{
+    flex:1 1 0; min-width:186px; display:flex; flex-direction:column; min-height:0;
+    background:rgba(8,17,35,.55); border:1px solid var(--line); border-radius:8px; padding:4px 7px 2px;
+  }
+  .vcell .vt{display:flex; align-items:center; gap:6px; font-size:9.5px; color:var(--muted); padding:1px 0 0;}
+  .vcell .vt b{margin-left:auto; font-weight:400; font-size:8.5px; color:#5F7291;}
+  .vcell .vc{flex:1 1 auto; min-height:0; width:100%;}
+
   /* ---------- 定位模式 ---------- */
   .wrap.focus{
     grid-template-columns:0 minmax(0,1fr) 0;
@@ -212,17 +247,17 @@
   }
   .wrap.focus #fleet,.wrap.focus #tele,.wrap.focus #events{display:none;}
   .wrap.focus #mapcard{grid-column:1/-1; grid-row:1;}
-  .dmk.sel i{animation:pulse 1.8s ease-out infinite;}
-  @keyframes pulse{
-    0%{box-shadow:0 0 12px currentColor, 0 0 0 0 currentColor;}
-    70%{box-shadow:0 0 16px currentColor, 0 0 0 12px rgba(53,208,255,0);}
-    100%{box-shadow:0 0 12px currentColor, 0 0 0 0 rgba(53,208,255,0);}
+  .dmk.sel .ring i{animation:pulseSel 1.8s ease-out infinite;}
+  @keyframes pulseSel{
+    0%{box-shadow:0 0 8px rgba(53,208,255,.95), 0 0 0 0 rgba(53,208,255,.55);}
+    70%{box-shadow:0 0 10px rgba(53,208,255,.95), 0 0 0 11px rgba(53,208,255,0);}
+    100%{box-shadow:0 0 8px rgba(53,208,255,.95), 0 0 0 0 rgba(53,208,255,0);}
   }
   #geoBar{
     position:absolute; left:10px; bottom:10px; z-index:500; pointer-events:none;
     display:flex; align-items:center; gap:14px; padding:7px 12px; border-radius:8px;
     background:rgba(6,14,32,.86); border:1px solid var(--line2); backdrop-filter:blur(4px);
-    font-size:11px; color:var(--muted); flex-wrap:wrap; max-width:calc(100% - 20px);
+    font-size:11px; color:var(--muted);
   }
   #geoBar b{font-family:"JetBrains Mono",monospace; font-size:11.5px; color:#EAF3FF; font-weight:500; letter-spacing:.2px;}
   #geoBar .fix{display:flex; align-items:center; gap:5px; color:var(--ok);}
@@ -273,8 +308,7 @@
   .zpp .zp-hd .k.limit{color:#F0A93B; background:rgba(240,169,59,.14); border:1px solid rgba(240,169,59,.4);}
   .zpp .zp-rule{color:#B9C7DE; margin-top:6px;}
   .zpp .zp-basis{color:#6E82A2; margin-top:6px; font-size:10px; border-top:1px dashed rgba(120,170,255,.14); padding-top:5px;}
-
-  /* ---------- 响应式：不依赖视口高度 ---------- */
+  .ft{grid-column:1/-1; display:none;}
   @media (max-width:1280px){
     .wrap{height:auto; min-height:0; grid-template-columns:1fr; grid-template-rows:auto;
       grid-template-areas:"map" "fleet" "tele" "events";}
@@ -282,11 +316,13 @@
     .mapbox{flex:0 0 auto;}
     #fleet .fleet-list{max-height:none;}
     #events .ev-body{max-height:220px;}
+    .viz-body{height:250px;}
+    .vgrid{overflow-x:auto;}
+    .vcell{flex:0 0 190px;}
     .ttl h1{font-size:15px;}
-    #legend{top:66px;}
   }
   @media (max-height:660px) and (min-width:1281px){
-    .wrap{height:auto; min-height:0; grid-template-rows:520px 176px;}
+    .wrap{height:auto; min-height:0; grid-template-rows:520px 200px;}
   }
 </style>
 </head>
@@ -403,14 +439,31 @@
     </div>
   </section>
 
-  <!-- 事件流 -->
+  <!-- 底栏：事件流 / 数据可视化 -->
   <section class="card" id="events">
-    <div class="ch"><i class="dot"></i>事件与告警流<em id="evCount">0 条</em></div>
-    <div class="ev-body" id="evBody"></div>
+    <div class="ch"><i class="dot"></i>
+      <div class="tabs">
+        <button class="tab" data-tab="ev">事件与告警流</button>
+        <button class="tab on" data-tab="viz">数据可视化</button>
+      </div>
+      <em id="evCount">6 图</em>
+    </div>
+    <div class="ev-body" id="evBody" style="display:none;"></div>
+    <div class="viz-body" id="vizBody">
+      <div class="vgrid">
+        <div class="vcell"><div class="vt">机队真高对比<b>限制 120 m</b></div><div class="vc" id="chAlt"></div></div>
+        <div class="vcell"><div class="vt">机队平均电量 / 任务<b>实时</b></div><div class="vc" id="chBatt"></div></div>
+        <div class="vcell"><div class="vt">飞行状态构成<b>架</b></div><div class="vc" id="chState"></div></div>
+        <div class="vcell"><div class="vt">近 2 分钟趋势<b>真高 / 电量</b></div><div class="vc" id="chTrend"></div></div>
+        <div class="vcell"><div class="vt">片区在飞与平均真高<b>架 / m</b></div><div class="vc" id="chZone"></div></div>
+        <div class="vcell"><div class="vt">速度-载荷-电量<b>点大小=电量</b></div><div class="vc" id="chScatter"></div></div>
+      </div>
+    </div>
   </section>
 </div>
 
 <script src="https://fastly.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://fastly.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
 <script>
 /* =========================================================
    天轨 · 无人机实时监控中心
@@ -622,12 +675,24 @@ function zonePopup(z) {
     "</div>";
 }
 
-function dotIcon(color, label, sel) {
+/* 机位图标：外环=电量环（conic-gradient），内点=飞行状态色，右侧标签=编号/真高/电量 */
+function stColor(d) {
+  if (d.state === "巡航") return "#2ECC8F";
+  if (d.state === "返航中") return "#F0A93B";
+  if (d.state === "故障返航") return "#E2564A";
+  if (d.state === "开伞迫降") return "#FF7A5C";
+  return "#8496B4";
+}
+
+function dotIcon(d, sel) {
+  var batt = clamp(d.batt, 0, 100).toFixed(0);
   return L.divIcon({
     className: "",
     iconSize: [0, 0],
-    html: '<div class="dmk' + (sel ? " sel" : "") + '" style="color:' + color + '">' +
-          '<i style="background:' + color + '"></i><span>' + label + '</span></div>'
+    html: '<div class="dmk' + (sel ? " sel" : "") + '" style="--c:' + d.color + '">' +
+          '<div class="ring" style="--p:' + batt + '"><i style="background:' + stColor(d) +
+          ';box-shadow:0 0 9px ' + stColor(d) + '"></i></div>' +
+          '<div class="lb"><b>' + d.id + '</b><span>' + d.alt.toFixed(0) + ' m · ' + batt + '%</span></div></div>'
   });
 }
 
@@ -683,7 +748,7 @@ function initMap() {
     lay.trails[d.id] = L.polyline(pts, {
       color: d.color, weight: 1.2, opacity: .22, dashArray: "3 5"
     }).addTo(map);
-    lay.marks[d.id] = L.marker([d.pos.lat, d.pos.lng], { icon: dotIcon(d.color, d.id, d === selected) }).addTo(map);
+    lay.marks[d.id] = L.marker([d.pos.lat, d.pos.lng], { icon: dotIcon(d, d === selected) }).addTo(map);
     lay.marks[d.id].on("click", function () { select(d); });
   });
   map.on("dragstart", function () { if (follow) setFollow(false); });
@@ -693,7 +758,7 @@ function initMap() {
 function redrawMarkers() {
   fleet.forEach(function (d) {
     lay.marks[d.id].setLatLng([d.pos.lat, d.pos.lng]);
-    lay.marks[d.id].setIcon(dotIcon(d.color, d.id, d === selected));
+    lay.marks[d.id].setIcon(dotIcon(d, d === selected));
   });
 }
 
@@ -1085,7 +1150,182 @@ function addEvent(level, src, msg) {
     '<div class="m">' + msg + '</div>';
   box.insertBefore(el, box.firstChild);
   while (box.children.length > 60) box.removeChild(box.lastChild);
-  $("#evCount").textContent = box.children.length + " 条";
+  if ($("#evBody").style.display !== "none") $("#evCount").textContent = box.children.length + " 条";
+}
+
+/* =========================================================
+   数据可视化（ECharts 5）：底栏「数据可视化」页签
+   ========================================================= */
+var VIZ = { ready: false, charts: {} };
+var VIZ_HIST = { alt: [], batt: [] };
+var ZC = { "河东·中心片区": "#35D0FF", "城南·南部片区": "#7FD8A8", "河西·滨江片区": "#B9A0FF" };
+var STC = { "巡航": "#2ECC8F", "返航中": "#F0A93B", "故障返航": "#E2564A", "开伞迫降": "#FF7A5C", "已落地": "#5A6B88" };
+
+function vizBase() {
+  return {
+    animationDuration: 360, animationDurationUpdate: 280,
+    textStyle: { color: "#9FB2CE", fontSize: 9, fontFamily: "Noto Sans SC, Microsoft YaHei, sans-serif" }
+  };
+}
+
+function gaugeS(name, val, color, cx) {
+  return {
+    type: "gauge", center: [cx, "56%"], radius: "78%", startAngle: 215, endAngle: -35,
+    min: 0, max: 100, pointer: { show: false },
+    progress: { show: true, width: 5, itemStyle: { color: color } },
+    axisLine: { lineStyle: { width: 5, color: [[1, "rgba(120,150,200,.16)"]] } },
+    axisTick: { show: false }, splitLine: { show: false }, axisLabel: { show: false },
+    detail: { valueAnimation: true, offsetCenter: [0, "-4%"], fontSize: 12, color: "#EAF3FF",
+      fontFamily: "JetBrains Mono, monospace", formatter: "{value}" },
+    title: { offsetCenter: [0, "46%"], fontSize: 8, color: "#8496B4" },
+    data: [{ value: Math.round(val), name: name }]
+  };
+}
+
+function initViz() {
+  if (VIZ.ready) return true;
+  if (!window.echarts) {
+    $("#vizBody").innerHTML = '<div style="color:#E2564A;font-size:11px;padding:10px;line-height:1.7;">' +
+      "图表库（ECharts）未能加载，请检查网络后刷新页面。<br>飞行数据、告警与地图点位仍在按 1 Hz 正常推进。</div>";
+    return false;
+  }
+  ["alt", "batt", "state", "trend", "zone", "scatter"].forEach(function (k) {
+    var el = $("#ch" + k.charAt(0).toUpperCase() + k.slice(1));
+    if (el) VIZ.charts[k] = echarts.init(el);
+  });
+  VIZ.ready = true;
+  updateViz();
+  return true;
+}
+
+function resizeViz() {
+  Object.keys(VIZ.charts).forEach(function (k) { VIZ.charts[k].resize(); });
+}
+
+function pushHist() {
+  var n = fleet.length;
+  VIZ_HIST.alt.push(+(fleet.reduce(function (s, d) { return s + d.alt; }, 0) / n).toFixed(1));
+  VIZ_HIST.batt.push(+(fleet.reduce(function (s, d) { return s + d.batt; }, 0) / n).toFixed(1));
+  if (VIZ_HIST.alt.length > 120) { VIZ_HIST.alt.shift(); VIZ_HIST.batt.shift(); }
+}
+
+function updateViz() {
+  if (!VIZ.ready) return;
+  var C = VIZ.charts;
+
+  /* ① 机队真高对比（含 120 m 限值线） */
+  C.alt.setOption(Object.assign(vizBase(), {
+    grid: { left: 36, right: 18, top: 10, bottom: 16 },
+    xAxis: { type: "value", max: 132, splitLine: { lineStyle: { color: "rgba(120,170,255,.10)" } },
+      axisLabel: { fontSize: 7.5, color: "#5F7291" }, axisLine: { show: false }, axisTick: { show: false } },
+    yAxis: { type: "category", inverse: true, data: fleet.map(function (d) { return d.id; }),
+      axisLabel: { fontSize: 8.5, color: "#B9C7DE", fontFamily: "JetBrains Mono, monospace" },
+      axisLine: { show: false }, axisTick: { show: false } },
+    series: [{
+      type: "bar", barWidth: 7,
+      data: fleet.map(function (d) {
+        return { value: +d.alt.toFixed(0),
+          itemStyle: { color: d.color, opacity: .88, borderRadius: [0, 3, 3, 0] } };
+      }),
+      label: { show: true, position: "right", fontSize: 8, color: "#DEE7F6", formatter: "{c}" },
+      markLine: {
+        silent: true, symbol: "none", data: [{ xAxis: 120 }],
+        lineStyle: { color: "#E2564A", type: "dashed", width: 1 },
+        label: { show: true, formatter: "120", fontSize: 8, color: "#E2564A", position: "insideEndTop" }
+      }
+    }]
+  }), true);
+
+  /* ② 机队平均电量 / 任务进度 */
+  var avgB = fleet.reduce(function (s, d) { return s + d.batt; }, 0) / fleet.length;
+  var avgT = fleet.reduce(function (s, d) { return s + d.task; }, 0) / fleet.length;
+  C.batt.setOption(Object.assign(vizBase(), {
+    series: [gaugeS("平均电量 %", avgB, "#35D0FF", "28%"), gaugeS("任务进度 %", avgT, "#7FD8A8", "74%")]
+  }), true);
+
+  /* ③ 飞行状态构成 */
+  var stData = Object.keys(STC).map(function (k) {
+    return { name: k, value: fleet.filter(function (d) { return d.state === k; }).length,
+      itemStyle: { color: STC[k] } };
+  }).filter(function (x) { return x.value > 0; });
+  C.state.setOption(Object.assign(vizBase(), {
+    tooltip: { trigger: "item", backgroundColor: "rgba(8,17,35,.95)", borderColor: "rgba(110,165,255,.3)",
+      textStyle: { color: "#DEE7F6", fontSize: 10 }, formatter: "{b}：{c} 架（{d}%）" },
+    series: [{ type: "pie", radius: ["46%", "72%"], center: ["50%", "52%"],
+      itemStyle: { borderColor: "#08111F", borderWidth: 1.5 },
+      label: { fontSize: 8, color: "#B9C7DE", formatter: "{b} {c}" },
+      labelLine: { length: 5, length2: 6, lineStyle: { color: "rgba(120,170,255,.35)" } },
+      data: stData }]
+  }), true);
+
+  /* ④ 近 2 分钟趋势（平均真高 / 平均电量） */
+  C.trend.setOption(Object.assign(vizBase(), {
+    grid: { left: 26, right: 26, top: 12, bottom: 12 },
+    xAxis: { type: "category", boundaryGap: false,
+      data: VIZ_HIST.alt.map(function (_, i) { return i; }),
+      axisLine: { lineStyle: { color: "rgba(120,170,255,.18)" } },
+      axisLabel: { show: false }, axisTick: { show: false } },
+    yAxis: [
+      { type: "value", min: 0, max: 150, axisLabel: { fontSize: 7.5, color: "#5F7291" },
+        splitLine: { lineStyle: { color: "rgba(120,170,255,.08)" } }, axisLine: { show: false } },
+      { type: "value", min: 0, max: 100, axisLabel: { fontSize: 7.5, color: "#5F7291" },
+        splitLine: { show: false }, axisLine: { show: false } }
+    ],
+    series: [
+      { name: "平均真高", type: "line", smooth: true, showSymbol: false, data: VIZ_HIST.alt,
+        lineStyle: { color: "#35D0FF", width: 1.4 }, areaStyle: { color: "rgba(53,208,255,.16)" } },
+      { name: "平均电量", type: "line", yAxisIndex: 1, smooth: true, showSymbol: false, data: VIZ_HIST.batt,
+        lineStyle: { color: "#F0A93B", width: 1.2, type: "dashed" } }
+    ]
+  }), true);
+
+  /* ⑤ 片区在飞架数与平均真高 */
+  C.zone.setOption(Object.assign(vizBase(), {
+    grid: { left: 28, right: 12, top: 14, bottom: 18 },
+    xAxis: { type: "category", data: ZONES.map(function (z) { return z.name.split("·")[1] || z.name; }),
+      axisLabel: { fontSize: 7.5, color: "#8496B4", interval: 0 },
+      axisLine: { show: false }, axisTick: { show: false } },
+    yAxis: { type: "value", max: 4, minInterval: 1,
+      splitLine: { lineStyle: { color: "rgba(120,170,255,.08)" } },
+      axisLabel: { fontSize: 7.5, color: "#5F7291" }, axisLine: { show: false } },
+    series: [{
+      type: "bar", barWidth: 15,
+      data: ZONES.map(function (z) {
+        var ds = fleet.filter(function (d) { return d.zone === z.name; });
+        var fly = ds.filter(function (d) { return d.state !== "已落地"; }).length;
+        var avg = ds.length ? ds.reduce(function (s, d) { return s + d.alt; }, 0) / ds.length : 0;
+        return { value: fly,
+          itemStyle: { color: ZC[z.name] || "#35D0FF", opacity: .85, borderRadius: [3, 3, 0, 0] },
+          label: { show: true, position: "top", fontSize: 7.5, color: "#B9C7DE", lineHeight: 10,
+            formatter: fly + " 架\n" + avg.toFixed(0) + " m" } };
+      })
+    }]
+  }), true);
+
+  /* ⑥ 速度-载荷-电量散点（按片区着色） */
+  C.scatter.setOption(Object.assign(vizBase(), {
+    grid: { left: 28, right: 14, top: 12, bottom: 18 },
+    xAxis: { type: "value", min: 0, max: 20, name: "m/s",
+      nameTextStyle: { fontSize: 7.5, color: "#5F7291" },
+      splitLine: { lineStyle: { color: "rgba(120,170,255,.08)" } },
+      axisLabel: { fontSize: 7.5, color: "#5F7291" }, axisLine: { show: false } },
+    yAxis: { type: "value", min: 0, max: 8, name: "kg",
+      nameTextStyle: { fontSize: 7.5, color: "#5F7291" },
+      splitLine: { lineStyle: { color: "rgba(120,170,255,.08)" } },
+      axisLabel: { fontSize: 7.5, color: "#5F7291" }, axisLine: { show: false } },
+    series: [{
+      type: "scatter",
+      data: fleet.map(function (d) {
+        return {
+          value: [+(d.spd * (d.state === "故障返航" ? .7 : 1)).toFixed(1), parseFloat(d.load) || 0],
+          symbolSize: 7 + d.batt / 12,
+          itemStyle: { color: ZC[d.zone] || "#35D0FF", opacity: .9,
+            borderColor: "rgba(255,255,255,.6)", borderWidth: .6 },
+          label: { show: true, position: "right", fontSize: 7.5, color: "#9FB2CE", formatter: d.id }
+        };
+      })
+    }]
+  }), true);
 }
 
 /* ---------- 主循环 ---------- */
@@ -1100,6 +1340,8 @@ function tick() {
   redrawMarkers();
   updateGeo();
   updateStrip();
+  pushHist();
+  if (VIZ.ready && tickCount % 2 === 0) updateViz();
   if (tickCount % 20 === 0) {
     addEvent("info", "SYS", "平台心跳正常，上行时延 <b>" + Math.round(rnd(38, 72)) + " ms</b>，在线 " +
       fleet.length + " 架");
@@ -1165,6 +1407,7 @@ function init() {
         map.setView([selected.pos.lat, selected.pos.lng], focusMode ? 16 : 14);
       }, 60);
     }
+    if (VIZ.ready) setTimeout(resizeViz, 220);
   });
 
   $("#fleetList").addEventListener("click", function (e) {
@@ -1209,6 +1452,22 @@ function init() {
   updateStrip();
   $("#liveState").textContent = "数据流正常 · 1 Hz";
 
+  /* 底栏页签：事件流 / 数据可视化 */
+  document.querySelectorAll("#events .tab").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var isViz = b.dataset.tab === "viz";
+      document.querySelectorAll("#events .tab").forEach(function (x) { x.classList.toggle("on", x === b); });
+      $("#evBody").style.display = isViz ? "none" : "";
+      $("#vizBody").style.display = isViz ? "" : "none";
+      $("#evCount").textContent = isViz ? "6 图" : $("#evBody").children.length + " 条";
+      if (isViz) {
+        initViz();
+        setTimeout(resizeViz, 80);
+        addEvent("info", "SYS", "打开数据可视化：真高对比、电量/任务、状态构成、趋势、片区、速度-载荷-电量");
+      }
+    });
+  });
+
   addEvent("ok", "SYS", "监控中心启动，接入机队 <b>" + fleet.length + "</b> 架，数据源：本地模拟 1 Hz");
   addEvent("info", "SYS", "空域图层加载：适飞区 1、禁飞区 " + AIRZONES.filter(function (z) { return z.kind === "nofly"; }).length +
     " 处、限飞区 " + AIRZONES.filter(function (z) { return z.kind === "limit"; }).length + " 处、线缆走廊 1 段");
@@ -1220,7 +1479,12 @@ function init() {
 
   setInterval(tick, TICK_MS);
   tick();
-  window.addEventListener("resize", function () { if (map) map.invalidateSize(); });
+  initViz();
+  setTimeout(resizeViz, 120);
+  window.addEventListener("resize", function () {
+    if (map) map.invalidateSize();
+    if (VIZ.ready) resizeViz();
+  });
 }
 
 init();
